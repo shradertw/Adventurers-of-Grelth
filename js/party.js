@@ -13,9 +13,12 @@
   const FIELDS = [...STR_FIELDS, ...NUM_FIELDS];
   // Fields from before weapons/armor; stripped from old saves.
   const OBSOLETE = ['damageMin', 'damageMax', 'missChance', 'attackRange', 'attackCooldown', 'aoeRadius'];
-  const SLOTS = ['head', 'torso', 'hands', 'legs', 'feet'];
-  const emptyArmor = () => ({ head: '', torso: '', hands: '', legs: '', feet: '' });
+  const SLOTS = ['head', 'torso', 'arms', 'hands', 'legs', 'feet'];
+  const emptyArmor = () => ({ head: '', torso: '', arms: '', hands: '', legs: '', feet: '' });
+  const TENDENCY_KEYS = ['head', 'torso', 'arms', 'hands', 'legs', 'feet', 'slash', 'thrust', 'strike', 'shove', 'kick'];
+  const neutralTendencies = () => Object.fromEntries(TENDENCY_KEYS.map((k) => [k, 1]));
 
+  const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
   let counter = 0;
   const uid = (p = 'm') => p + Date.now().toString(36) + (counter++).toString(36);
   const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -26,7 +29,7 @@
   };
 
   const Party = {
-    NUM_FIELDS, STR_FIELDS, FIELDS, OBSOLETE, SLOTS, uid, clone, emptyArmor,
+    NUM_FIELDS, STR_FIELDS, FIELDS, OBSOLETE, SLOTS, TENDENCY_KEYS, uid, clone, emptyArmor, neutralTendencies,
 
     newMember(template, extra = {}) {
       return Object.assign({ uid: uid(), template, overrides: {}, spawn: null }, extra);
@@ -38,7 +41,16 @@
       const o = member.overrides || {};
       const r = Object.assign({}, FALLBACK, t, o);
       r.armor = Object.assign(emptyArmor(), t.armor, o.armor);
+      r.tendencies = Object.assign(neutralTendencies(), t.tendencies, member.tendencies);
       return r;
+    },
+
+    // Personality: template tendencies +/- variation, rolled once per member.
+    rollTendencies(member, templates, variation, rng = Math.random) {
+      const base = Object.assign(neutralTendencies(), (templates[member.template] || {}).tendencies);
+      member.tendencies = {};
+      for (const k of TENDENCY_KEYS) member.tendencies[k] = +(base[k] * (1 + (rng() * 2 - 1) * variation)).toFixed(2);
+      return member.tendencies;
     },
 
     cost(members, templates) {
@@ -101,12 +113,34 @@
 
     // Units for Game.reset(): resolved stats + derived combat numbers.
     spawnList(members, templates, team, items, config) {
+      for (const m of members) if (!m.tendencies) Party.rollTendencies(m, templates, config.ai.tendencyVariation);
       return members.map((m) => ({
         def: (() => { const d = Object.assign(Party.resolve(m, templates), { team }); return Object.assign(d, Combat().derive(d, items, config)); })(),
         x: m.spawn ? m.spawn.x : 50,
         y: m.spawn ? m.spawn.y : 50,
         memberUid: m.uid,
       }));
+    },
+
+    // ---- save diffs ----------------------------------------------------------
+    // Fields of obj that differ from base (recursing into plain objects).
+    diff(base, obj) {
+      const out = {};
+      for (const k of Object.keys(obj || {})) {
+        const b = base ? base[k] : undefined, v = obj[k];
+        if (isObj(v) && isObj(b)) { const d = Party.diff(b, v); if (Object.keys(d).length) out[k] = d; }
+        else if (JSON.stringify(v) !== JSON.stringify(b)) out[k] = clone(v);
+      }
+      return out;
+    },
+
+    // base with diff applied (recursing into plain objects).
+    merge(base, d) {
+      const out = clone(base || {});
+      for (const k of Object.keys(d || {})) {
+        out[k] = isObj(d[k]) && isObj(out[k]) ? Party.merge(out[k], d[k]) : clone(d[k]);
+      }
+      return out;
     },
 
     // ---- templates: import / export --------------------------------------
@@ -132,6 +166,10 @@
       if (obj.armor && typeof obj.armor === 'object') {
         for (const s of SLOTS) if (typeof obj.armor[s] === 'string') t.armor[s] = obj.armor[s];
       }
+      t.tendencies = neutralTendencies();
+      if (obj.tendencies && typeof obj.tendencies === 'object') {
+        for (const k of TENDENCY_KEYS) { const v = Number(obj.tendencies[k]); if (Number.isFinite(v)) t.tendencies[k] = v; }
+      }
       if (t.team !== 'hero' && t.team !== 'enemy') t.team = fallbackTeam || 'enemy';
       if (t.shape !== 'circle' && t.shape !== 'square') t.shape = 'circle';
       if (!/^#[0-9a-f]{6}$/i.test(t.color)) t.color = FALLBACK.color;
@@ -145,6 +183,8 @@
       if (gearFrom) {
         if (typeof obj.weapon !== 'string') obj.weapon = gearFrom.weapon || '';
         if (!obj.armor || typeof obj.armor !== 'object') obj.armor = clone(gearFrom.armor || emptyArmor());
+        obj.armor = Object.assign(emptyArmor(), obj.armor);
+        if (!obj.tendencies) obj.tendencies = clone(gearFrom.tendencies || neutralTendencies());
       }
       return obj;
     },

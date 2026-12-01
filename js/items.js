@@ -6,10 +6,10 @@
 
   const LABELS = {
     name: 'Name', type: 'Type', damageBase: 'Dmg base', diceCount: 'Dice', diceSides: 'Sides',
-    attackValue: 'AV', weight: 'Weight', reach: 'Reach', aoeRadius: 'AoE',
+    attackValue: 'AV', deflect: 'Deflect', weight: 'Weight', reach: 'Reach', aoeRadius: 'AoE',
     slot: 'Slot', material: 'Material', drFlat: 'DR flat', drPct: 'DR %', hindrance: 'Hindrance',
   };
-  const WEAPON_TYPES = ['unarmed', 'sword', 'axe', 'club', 'dagger', 'spear', 'mace', 'staff'];
+  const ZONE_LABELS = { head: 'Head', torso: 'Torso', upperArm: 'Upper arm', forearm: 'Forearm', hand: 'Hand', thigh: 'Thigh', shin: 'Shin', foot: 'Foot' };
   const MATERIALS = ['cloth', 'leather', 'chain', 'plate'];
   const pct = (v) => Math.round(v * 100) + '%';
 
@@ -46,14 +46,14 @@
       if (it.kind === 'weapon') {
         return `${it.damageBase}+${it.diceCount}d${it.diceSides} · AV ${it.attackValue} · Wt ${it.weight}${it.aoeRadius > 0 ? ' · AoE' : ''}`;
       }
-      return `DR ${it.drFlat}/${pct(it.drPct)} · Hind ${it.hindrance}`;
+      return `DR ${it.drFlat}/${pct(it.drPct)} · Hind ${it.hindrance} · ${(it.coverage || Combat.DEFAULT_COVERAGE[it.slot] || []).length} zones`;
     }
 
     build() {
       const R = this.root, scroll = document.getElementById('tab-body').scrollTop;
       R.innerHTML = '';
       R.append(
-        h('datalist', { id: 'dl-weapon-types' }, WEAPON_TYPES.map((t) => h('option', { value: t }))),
+        h('datalist', { id: 'dl-weapon-types' }, Object.keys(G.CONFIG.archetypes).map((t) => h('option', { value: t }))),
         h('datalist', { id: 'dl-materials' }, MATERIALS.map((t) => h('option', { value: t }))),
         h('div', { class: 'panel-head' },
           h('button', { class: 'btn small', onclick: () => this.create('weapon') }, 'New Weapon'),
@@ -97,6 +97,27 @@
         grid.append(h('label', {}, h('span', {}, LABELS[k] || k), input));
       }
 
+      if (!isW) {
+        // Resist per damage type (added to DR %), then coverage checkboxes.
+        if (!it.resist) it.resist = { sharp: 0, pierce: 0, blunt: 0 };
+        if (!it.coverage) it.coverage = (Combat.DEFAULT_COVERAGE[it.slot] || []).slice();
+        for (const d of Combat.DTYPES) {
+          const input = h('input', { type: 'number', step: 'any', value: it.resist[d] || 0 });
+          input.dataset.f = id + ':resist.' + d;
+          input.addEventListener('change', () => { const v = parseFloat(input.value); if (!Number.isFinite(v)) return; it.resist[d] = v; this.changed(); this.rebuild(); });
+          grid.append(h('label', {}, h('span', {}, 'vs ' + d), input));
+        }
+        grid.append(h('div', { class: 'coverage wide' }, h('span', { class: 'muted' }, 'Covers'),
+          Combat.ZONES.map((z) => h('label', { class: 'check' },
+            h('input', {
+              type: 'checkbox', checked: it.coverage.includes(z), 'data-f': id + ':cov.' + z,
+              onchange: (e) => {
+                it.coverage = e.target.checked ? [...new Set([...it.coverage, z])] : it.coverage.filter((x) => x !== z);
+                this.changed(); this.rebuild();
+              },
+            }), ZONE_LABELS[z]))));
+      }
+
       const actions = h('div', { class: 'ed-actions' },
         h('button', { class: 'btn small', onclick: async () => this.status(await this.app.editor.exportText(Combat.exportItemJSON(it, id), id)) }, 'Export'),
         h('button', { class: 'btn small', onclick: () => this.copy(id) }, 'Copy'),
@@ -120,7 +141,7 @@
     create(kind) {
       const it = kind === 'weapon'
         ? Object.assign(Party.clone(Combat.FISTS), { name: 'New Weapon' })
-        : { kind: 'armor', name: 'New Armor', slot: 'torso', material: 'cloth', drFlat: 0, drPct: 0, hindrance: 0 };
+        : { kind: 'armor', name: 'New Armor', slot: 'torso', material: 'cloth', coverage: ['torso'], drFlat: 0, drPct: 0, resist: { sharp: 0, pierce: 0, blunt: 0 }, hindrance: 0 };
       const id = Party.uniqueId(it.name, this.items);
       this.items[id] = Object.assign(it, { custom: true });
       this.open_.add('i:' + id);

@@ -193,8 +193,15 @@
         if (!card) continue;
         card.classList.toggle('dead', !u.alive);
         const set = (k, v) => { const n = card.querySelector(`[data-v="${k}"]`); if (n && n.textContent !== String(v)) n.textContent = v; };
-        set('action', u.alive ? u.action : 'dead');
+        const status = !u.alive ? (u.team === 'hero' ? 'out' : 'dead')
+          : u.down > 0 ? 'down' : u.stunned > 0 ? 'stunned' : u.disarmed > 0 ? 'disarmed' : u.action;
+        set('action', status);
         set('hp', `${fmt(u.hp)}/${u.maxHp}`);
+        set('stance', `${Math.round(u.stance)}/${u.maxStance}`);
+        set('grip', `${Math.round(u.grip)}`);
+        set('slow', `${Math.round(u.slowMult * 100)}%`);
+        set('weak', `${Math.round(u.damageMult * 100)}%`);
+        set('last', u.lastAttack || '–');
         set('kills', u.kills);
         set('dealt', u.damageDealt);
         const bar = card.querySelector('[data-v="hpbar"]');
@@ -233,7 +240,18 @@
           ['Slot', p.slot], ['Material', p.material], ['DR flat', p.drFlat], ['DR %', pct(p.drPct)], ['Hindrance', p.hindrance],
         ])))
         : [h('p', { class: 'muted' }, 'None')];
+      pieces.forEach((d, i) => { const p = u.armorData[i]; if (p && d.querySelector) d.querySelector('dl').append(h('dt', {}, 'Covers'), h('dd', {}, (p.coverage || []).join(', ') || '–')); });
       const armor = det('a:' + key, 'sub', `${armorLine} · Hind ${u.hindrance}`, ...pieces);
+
+      const attacks = det('k:' + key, 'sub', `Attacks · ${u.attacks.length}`, kv(u.attacks.map((a) => [
+        a.name, `${a.dtype} · ${a.min}–${a.max} · ${+a.cooldown.toFixed(2)}s`,
+      ])));
+
+      // Armor per body zone: flat DR and % DR for sharp / pierce / blunt.
+      const ZL = { head: 'Head', torso: 'Torso', upperArm: 'Upper arm', forearm: 'Forearm', hand: 'Hand', thigh: 'Thigh', shin: 'Shin', foot: 'Foot' };
+      const body = det('b:' + key, 'sub', 'Body', kv(Object.entries(u.zoneArmor).map(([z, a]) => [
+        ZL[z] || z, `${a.drFlat} · ${pct(a.sharp)}/${pct(a.pierce)}/${pct(a.blunt)}`,
+      ])));
 
       const card = det('c:' + key, `card ${u.team}`,
         h('div', { class: 'card-sum' },
@@ -242,12 +260,14 @@
           h('div', { class: 'card-line muted' }, h('span', { 'data-v': 'hp' }), ` · ${weaponLine} · DR ${u.drFlat}/${pct(u.drPct)}`)),
         h('div', { class: 'card-body' },
           kv([
+            ['Stance', '', 'stance'], ['Grip', '', 'grip'],
+            ['Speed', '', 'slow'], ['Damage', '', 'weak'],
             ['Str', u.strength], ['Dex', u.dexterity],
-            ['Attack', u.attack], ['Dodge', `${u.dodge} − ${u.hindrance} = ${u.dodgeEff}`],
+            ['Attack', u.attack], ['Dodge', `${u.dodge} − ${u.hindrance} = ${u.dodgeEff}`], ['Deflect', u.deflect],
             ['Move', u.moveSpeed], ['Size', u.radius], ['Cost', u.cost],
-            ['Kills', u.kills, 'kills'], ['Dealt', u.damageDealt, 'dealt'],
+            ['Last', '', 'last'], ['Kills', u.kills, 'kills'], ['Dealt', u.damageDealt, 'dealt'],
           ]),
-          weapon, armor));
+          weapon, attacks, armor, body));
       card.dataset.uid = u.id;
       card.style.borderLeftColor = u.color;
       return card;
@@ -259,7 +279,8 @@
       const acc = s.attacks ? (((s.attacks - s.misses) / s.attacks) * 100).toFixed(1) + '%' : '–';
       const rows = [
         ['Battles', s.battles], ['Victories', s.victories], ['Defeats', s.defeats], ['Win rate', rate],
-        ['Enemies killed', s.enemiesKilled], ['Hero deaths', s.heroDeaths],
+        ['Enemies killed', s.enemiesKilled], ['Knockouts', s.heroDeaths],
+        ['Knockdowns', s.knockdowns || 0], ['Disarms', s.disarms || 0], ['Stuns', s.stuns || 0], ['Crits', s.crits || 0],
         ['Damage dealt', s.damageDealt], ['Damage taken', s.damageTaken],
         ['Attacks', s.attacks], ['Hit rate', acc], ['Sim time', fmt(s.simTime) + 's'],
       ];

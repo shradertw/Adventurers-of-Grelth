@@ -68,6 +68,9 @@
       for (const u of units) this.unit(u);
       for (const u of units) if (u.alive) this.hpBar(u);
 
+      // Attack visuals
+      for (const a of game.attackFx) this.attackFx(a);
+
       // AoE impact rings
       for (const i of game.impacts) {
         const t = 1 - i.life / i.maxLife;
@@ -118,40 +121,149 @@
       const fx = this.game.config.fx;
       const t = u.lunge > 0 ? Math.sin((u.lunge / fx.lungeTime) * Math.PI) * fx.lungeDistance : 0;
       const x = u.x + u.lungeDx * t, y = u.y + u.lungeDy * t, r = u.radius;
+      const down = u.alive && u.down > 0;
+      const out = !u.alive;
 
-      ctx.globalAlpha = u.alive ? 1 : 0.3;
+      ctx.save();
+      ctx.translate(x, y);
+      if (down || out) { ctx.rotate(u.facing); ctx.scale(1, 0.55); }   // lying down / knocked out
+      ctx.globalAlpha = out ? 0.3 : 1;
       const img = this.sprite(u.sprite);
       if (img) {
-        ctx.drawImage(img, x - r, y - r, r * 2, r * 2);
+        ctx.drawImage(img, -r, -r, r * 2, r * 2);
       } else {
         ctx.fillStyle = u.hitFlash > 0 ? '#ffffff' : u.color;
-        ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+        ctx.strokeStyle = down ? '#e0c040' : 'rgba(0,0,0,0.6)';
         ctx.lineWidth = 0.5;
         ctx.beginPath();
-        if (u.shape === 'square') ctx.rect(x - r, y - r, r * 2, r * 2);
-        else ctx.arc(x, y, r, 0, Math.PI * 2);
+        if (u.shape === 'square') ctx.rect(-r, -r, r * 2, r * 2);
+        else ctx.arc(0, 0, r, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
-      if (!u.alive) {
-        ctx.strokeStyle = '#000';
-        ctx.lineWidth = 0.6;
-        ctx.beginPath();
-        ctx.moveTo(x - r * 0.6, y - r * 0.6); ctx.lineTo(x + r * 0.6, y + r * 0.6);
-        ctx.moveTo(x + r * 0.6, y - r * 0.6); ctx.lineTo(x - r * 0.6, y + r * 0.6);
-        ctx.stroke();
+      ctx.restore();
+
+      if (out) {
+        if (u.team === 'enemy') {
+          ctx.globalAlpha = 0.3;
+          ctx.strokeStyle = '#000';
+          ctx.lineWidth = 0.6;
+          ctx.beginPath();
+          ctx.moveTo(x - r * 0.6, y - r * 0.6); ctx.lineTo(x + r * 0.6, y + r * 0.6);
+          ctx.moveTo(x + r * 0.6, y - r * 0.6); ctx.lineTo(x - r * 0.6, y + r * 0.6);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        return;
       }
-      ctx.globalAlpha = 1;
+
+      // Facing notch (gray while disarmed)
+      if (!down) {
+        const f = u.facing, tip = r + 1.2;
+        ctx.fillStyle = u.disarmed > 0 ? '#888' : '#f4ead8';
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(f) * tip, y + Math.sin(f) * tip);
+        ctx.lineTo(x + Math.cos(f + 0.45) * (r - 0.2), y + Math.sin(f + 0.45) * (r - 0.2));
+        ctx.lineTo(x + Math.cos(f - 0.45) * (r - 0.2), y + Math.sin(f - 0.45) * (r - 0.2));
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Stunned: dots circling overhead
+      if (u.stunned > 0) {
+        const now = this.game.state.time * 6;
+        ctx.fillStyle = '#ffe066';
+        for (let i = 0; i < 3; i++) {
+          const a = now + (i * Math.PI * 2) / 3;
+          ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * 0.8, y - r - 3.6 + Math.sin(a) * 0.6, 0.45, 0, Math.PI * 2); ctx.fill();
+        }
+      }
     }
 
     hpBar(u) {
       const ctx = this.ctx;
-      const w = u.radius * 2.4, h = 1, x = u.x - w / 2, y = u.y - u.radius - 2.2;
+      const w = u.radius * 2.4, h = 1, x = u.x - w / 2, y = u.y - u.radius - 2.6;
       const pct = Math.max(0, u.hp / u.maxHp);
+      const st = u.maxStance ? Math.max(0, u.stance / u.maxStance) : 1;
       ctx.fillStyle = 'rgba(0,0,0,0.7)';
-      ctx.fillRect(x - 0.2, y - 0.2, w + 0.4, h + 0.4);
+      ctx.fillRect(x - 0.2, y - 0.2, w + 0.4, h + 0.9);
       ctx.fillStyle = pct > 0.5 ? '#5bd15b' : pct > 0.25 ? '#e0c040' : '#e05050';
       ctx.fillRect(x, y, w * pct, h);
+      ctx.fillStyle = u.down > 0 ? '#e05050' : '#d8a24a';
+      ctx.fillRect(x, y + h + 0.1, w * st, 0.4);
+    }
+
+    // Slash: sweeping arc. Thrust: arrow darting forward. Strike: stars at impact.
+    // Shove: chevrons. Kick: small burst at the target.
+    attackFx(a) {
+      const ctx = this.ctx;
+      const t = 1 - a.life / a.maxLife;
+      const dx = Math.cos(a.angle), dy = Math.sin(a.angle);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - t) * (a.hit ? 1 : 0.55);
+      ctx.strokeStyle = '#f4ead8';
+      ctx.fillStyle = '#f4ead8';
+      ctx.lineCap = 'round';
+      if (a.type === 'slash') {
+        const start = a.angle - 1.0, sweep = 2.0;
+        const head = start + sweep * Math.min(1, t * 1.6);
+        ctx.lineWidth = 0.7;
+        ctx.beginPath(); ctx.arc(a.x, a.y, a.reach, Math.max(start, head - 0.9), head); ctx.stroke();
+      } else if (a.type === 'thrust') {
+        const len = Math.hypot(a.tx - a.x, a.ty - a.y);
+        const p = Math.min(1, t * 1.8) * len;
+        const px = a.x + dx * p, py = a.y + dy * p;
+        ctx.lineWidth = 0.5;
+        ctx.beginPath(); ctx.moveTo(px - dx * 3, py - dy * 3); ctx.lineTo(px, py); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(px + dx * 1.2, py + dy * 1.2);
+        ctx.lineTo(px - dy * 0.8, py + dx * 0.8);
+        ctx.lineTo(px + dy * 0.8, py - dx * 0.8);
+        ctx.closePath(); ctx.fill();
+      } else if (a.type === 'strike') {
+        if (a.hit) {
+          ctx.fillStyle = '#ffe066';
+          for (let i = 0; i < 5; i++) {
+            const ang = (i * Math.PI * 2) / 5 + t * 2;
+            this.star(a.tx + Math.cos(ang) * (1 + t * 3), a.ty + Math.sin(ang) * (1 + t * 3), 0.7 * (1 - t * 0.5));
+          }
+        } else {
+          ctx.lineWidth = 0.5;
+          ctx.beginPath(); ctx.arc(a.x, a.y, a.reach, a.angle - 0.4, a.angle + 0.4); ctx.stroke();
+        }
+      } else if (a.type === 'shove') {
+        ctx.lineWidth = 0.5;
+        for (let i = 0; i < 2; i++) {
+          const p = (a.reach - 1) * Math.min(1, t * 1.5) + i * 1.2;
+          const px = a.x + dx * p, py = a.y + dy * p;
+          ctx.beginPath();
+          ctx.moveTo(px - dx * 0.8 - dy, py - dy * 0.8 + dx);
+          ctx.lineTo(px, py);
+          ctx.lineTo(px - dx * 0.8 + dy, py - dy * 0.8 - dx);
+          ctx.stroke();
+        }
+      } else if (a.type === 'kick' && a.hit) {
+        ctx.lineWidth = 0.4;
+        for (let i = 0; i < 6; i++) {
+          const ang = (i * Math.PI) / 3;
+          const r0 = 0.5 + t * 1.5, r1 = r0 + 1;
+          ctx.beginPath();
+          ctx.moveTo(a.tx + Math.cos(ang) * r0, a.ty + 2 + Math.sin(ang) * r0);
+          ctx.lineTo(a.tx + Math.cos(ang) * r1, a.ty + 2 + Math.sin(ang) * r1);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    star(x, y, r) {
+      const ctx = this.ctx;
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5 - Math.PI / 2, rr = i % 2 ? r * 0.45 : r;
+        ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+      }
+      ctx.closePath();
+      ctx.fill();
     }
   }
 

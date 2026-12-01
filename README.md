@@ -14,23 +14,44 @@ Live on GitHub Pages from `main`.
 - **Spawn points**: one per unit. Auto layout = centered rows, highest cost in the back line. Drag in Edit Mode to place by hand.
 
 ## Combat
+Each attack targets one of 14 body locations (head, torso, left/right hand, forearm, upper arm, thigh, shin, foot).
+
 | | Formula |
 |---|---|
-| Attack | weapon AV + Dex |
-| Effective dodge | Dodge − total armor hindrance (min 0) |
-| Hit chance | Attack / (Attack + effective dodge) |
-| Damage roll | Str + weapon base + NdS |
-| Damage taken | max(1, round((roll − flat DR) × (1 − %DR))), %DR capped at 75% |
-| Range | weapon reach × (size / 4) |
-| Attack speed | 0.6 + 2.5 × weight / (Str + Dex × 0.5) seconds |
+| Attack | weapon AV + Dex + attack AV |
+| Defense | effective dodge × stance factor + weapon deflect (no deflect from behind / when disarmed or down) |
+| Hit chance | Attack / (Attack + Defense × zone hit difficulty) |
+| Raw damage | (Str + weapon base + NdS) × attack power × zone damage × arm weakness |
+| Damage taken | max(1, round((raw − zone flat DR) × (1 − zone %DR vs damage type))) |
+| Stance damage | raw × attack stance × zone stance × (attacker size / defender size)², max 60% of max stance per hit |
 
-Constants live in `CONFIG.combat`.
+| Zone | Effect |
+|---|---|
+| Head | ×1.5 damage, stun (Strike: more stun), hard to hit |
+| Torso | ×2 crit from behind |
+| Hand | big grip loss → disarmed (fists) for a few seconds |
+| Arm | weakens damage for the battle, small grip loss |
+| Thigh / shin | slows for the battle, stance damage |
+| Foot | slows more, heavy stance damage, hard to hit |
+
+- **Stance**: below 50%, dodge and attack speed drop; at 0 the unit is down (×2 damage taken) until it recovers.
+- **Attacks** come from the weapon archetype (`CONFIG.archetypes`): slash / thrust / strike with range bands; plus shove and kick for everyone (`CONFIG.bodyAttacks`).
+- **Armor** protects only the zones in its `coverage`; `resist` adds to %DR per damage type (sharp / pierce / blunt).
+- **AI** scores each usable (attack, zone) by hit chance × value (damage + grip / stance / stun / slow / weaken effects) × personality `tendencies`, then picks by softmax (`CONFIG.ai.temperature`).
+- **Movement**: units press toward 60% of their main attack's range band; spears back off and shove to keep thrust range.
+
+All constants live in `CONFIG.body`, `archetypes`, `bodyAttacks`, `combat`, `meters`, `ai`.
+
+## Saves
+Saves store only fields changed from the base templates/items (data version 3), so base updates reach existing saves. Older saves are compared against `js/legacy.js` (the previous base values) to keep only real edits.
 
 ## Files
 | File | Purpose |
 |---|---|
 | `js/config.js` | Tunable values: room, base unit + item templates, combat constants, defaults, formation, sim, fx |
-| `js/combat.js` | Combat formulas, item sanitize/export (no DOM) |
+| `js/combat.js` | Body locations, attack lists, hit/damage formulas, item sanitize/export (no DOM) |
+| `js/ai.js` | Attack + location choice (no DOM) |
+| `js/legacy.js` | Old base values for migrating pre-v3 saves |
 | `js/party.js` | Templates, members, random encounter fill, spawn layout, import/export (no DOM) |
 | `js/game.js` | Simulation core incl. AoE damage (no DOM; runs under Node for testing) |
 | `js/render.js` | Canvas drawing. Uses a unit's `sprite` image if set, otherwise its `shape`/`color` |
