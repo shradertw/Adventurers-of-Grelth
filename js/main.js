@@ -174,6 +174,12 @@
       case 'empty': if (!app.edit.on) log(!d.heroes ? 'Party empty' : 'No enemies', 'defeat'); break;
       case 'battleEnd':
         log(d.result === 'victory' ? 'Victory' : 'Defeat', d.result);
+        // Heroes keep everything they learned, won or knocked out.
+        for (const u of game.units) {
+          if (u.team !== 'hero') continue;
+          const m = app.data.heroParty.members.find((x) => x.uid === u.memberUid);
+          if (m) G.Exp.applyProgress(m, u, game.config);
+        }
         app.runtime.restartTimer = 0;
         app.save();
         app.ui.showPopup(d.result);

@@ -202,6 +202,7 @@
         set('slow', `${Math.round(u.slowMult * 100)}%`);
         set('weak', `${Math.round(u.damageMult * 100)}%`);
         set('last', u.lastAttack || '–');
+        if (G.Exp && u.famXp) set('famw', (+G.Exp.weaponM(u, app.game.config).toFixed(3)).toString());
         set('kills', u.kills);
         set('dealt', u.damageDealt);
         const bar = card.querySelector('[data-v="hpbar"]');
@@ -267,10 +268,24 @@
             ['Move', u.moveSpeed], ['Size', u.radius], ['Cost', u.cost],
             ['Last', '', 'last'], ['Kills', u.kills, 'kills'], ['Dealt', u.damageDealt, 'dealt'],
           ]),
-          weapon, attacks, armor, body));
+          weapon, attacks, armor, body, this.expSection(u, det, kv, key)));
       card.dataset.uid = u.id;
       card.style.borderLeftColor = u.color;
       return card;
+    }
+
+    // Experience + familiarity multipliers (m; 1.0 = fully trained).
+    expSection(u, det, kv, key) {
+      const X = G.Exp, cfg = this.app.game.config;
+      if (!X || !u.famXp) return null;
+      const f2 = (v) => (+v.toFixed(2)).toString();
+      const rows = [['Experience', f2(u.E)], [`Weapon · ${u.weaponData.type}`, '', 'famw']];
+      for (const mat of [...new Set((u.armorData || []).map((p) => p.material))]) {
+        rows.push([`Material · ${mat}`, f2(X.mult(X.xp(u, 'material', mat), u.E, cfg))]);
+      }
+      for (const [k, xp] of Object.entries(u.famXp.enemy)) rows.push([`Enemy · ${k}`, f2(X.mult(xp, u.E, cfg))]);
+      for (const [k, xp] of Object.entries(u.famXp.family)) rows.push([`Family · ${k}`, f2(X.mult(xp, u.E, cfg))]);
+      return det('x:' + key, 'sub', `Experience · ${f2(u.E)}`, kv(rows));
     }
 
     renderStats() {

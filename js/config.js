@@ -10,6 +10,9 @@
     // Base unit templates. Edited/saved/imported copies live in the save data;
     // these are the defaults (and what "Reset" restores).
     // cost: power cost. weapon: item id. armor: item id per slot ('' = none).
+    // experience: base Experience (see experience block). family: creature family.
+    // familiarity: starting xp per weapon archetype / armor material / enemy template / family
+    //   (9700 xp = multiplier 1.0, i.e. fully trained; none = 0.5).
     // tendencies: personality weights (1 = neutral) on target zones and attacks;
     //   each unit rolls +/- ai.tendencyVariation around these.
     // sprite: path to an image file; leave empty to draw the shape instead.
@@ -20,6 +23,8 @@
         shape: 'circle', color: '#4fa3ff', sprite: '',
         weapon: 'short-sword',
         armor: { head: 'leather-cap', torso: 'leather-torso', arms: '', hands: 'leather-gloves', legs: 'leather-pants', feet: 'leather-boots' },
+        experience: 1, family: 'human',
+        familiarity: { weapon: { sword: 9700 }, material: { leather: 9700 }, enemy: {}, family: {} },
         tendencies: { head: 1, torso: 1, arms: 1, hands: 1, legs: 1, feet: 1, slash: 1, thrust: 1, strike: 1, shove: 1, kick: 1 },
       },
       imp: {
@@ -28,6 +33,8 @@
         shape: 'square', color: '#c86be0', sprite: '',
         weapon: 'claws',
         armor: { head: '', torso: '', arms: '', hands: '', legs: '', feet: '' },
+        experience: 1, family: 'demon',
+        familiarity: { weapon: { claws: 9700 }, material: {}, enemy: {}, family: {} },
         tendencies: { head: 0.6, torso: 0.9, arms: 1.1, hands: 1.3, legs: 1.3, feet: 1, slash: 1, thrust: 1, strike: 1, shove: 0.4, kick: 0.6 },
       },
       grunt: {
@@ -36,6 +43,8 @@
         shape: 'square', color: '#e05555', sprite: '',
         weapon: 'hand-axe',
         armor: { head: '', torso: 'leather-torso', arms: '', hands: '', legs: 'leather-pants', feet: 'leather-boots' },
+        experience: 1, family: 'goblinoid',
+        familiarity: { weapon: { axe: 9700 }, material: { leather: 9700 }, enemy: {}, family: {} },
         tendencies: { head: 1.1, torso: 1.2, arms: 1, hands: 0.8, legs: 1, feet: 0.9, slash: 1, thrust: 1, strike: 1, shove: 1, kick: 1 },
       },
       ogre: {
@@ -44,6 +53,8 @@
         shape: 'square', color: '#7a9a3a', sprite: '',
         weapon: 'log',
         armor: { head: '', torso: 'cloth-shirt', arms: '', hands: '', legs: 'cloth-pants', feet: '' },
+        experience: 1, family: 'giant',
+        familiarity: { weapon: { club: 9700 }, material: { cloth: 9700 }, enemy: {}, family: {} },
         tendencies: { head: 1.3, torso: 1.1, arms: 0.8, hands: 0.5, legs: 0.9, feet: 0.5, slash: 1, thrust: 1, strike: 1, shove: 1.5, kick: 0.8 },
       },
     },
@@ -171,6 +182,33 @@
       gripMax: 100, gripRegenDelay: 2, gripRegen: 6, disarmAt: 20, disarmTime: 3, gripRecover: 60,
       stunPerDamage: 1.5, stunThreshold: 30, stunDecay: 10, stunTime: 1.2,
       pushDecay: 6,                   // knockback velocity decay per second
+    },
+
+    // Experience. Base Experience E multiplies attack, defense, damage and stance
+    // recovery, speeds up learning, and sharpens choices. It grows with battles:
+    //   E = base + expGrowth * ln(1 + expXp / expScale)
+    // Familiarity multiplier from xp (keeps rising, ever slower):
+    //   m = familiarityStart + familiarityGrowth * ln(1 + xp * E / familiarityScale)
+    // and counts as m ^ influence. Enemy familiarity uses template xp + familyShare * family xp.
+    experience: {
+      familiarityStart: 0.5,
+      familiarityGrowth: 0.12,
+      familiarityScale: 150,
+      influence: 0.25,
+      familyShare: 0.5,
+      expGrowth: 0.03,
+      expScale: 30,
+      gain: {
+        attack: 1,          // weapon archetype xp per attack made
+        hit: 0.5,           // extra weapon xp when it lands
+        armorHit: 1,        // material xp per hit taken on covered zones
+        engage: 0.3,        // enemy (template + family) xp per attack made or received
+        kill: 10,           // enemy template xp for a kill
+        killFamily: 5,      // family xp for a kill
+        battle: 1,          // expXp per battle fought (win or knocked out)
+        battleKill: 2,      // expXp per kill
+      },
+      misjudge: 0.4,        // AI value noise, shrinks as E x enemy familiarity grows
     },
 
     // Attack choice. score = hit chance * value * tendencies; pick by softmax.

@@ -6,6 +6,7 @@
 // No DOM.
 (function (root) {
   const Combat = () => (typeof window !== 'undefined' ? window.G.Combat : require('./combat.js').Combat);
+  const Exp = () => (typeof window !== 'undefined' ? window.G.Exp : require('./experience.js').Exp);
 
   const AI = {
     // Is the attacker behind the defender?
@@ -28,7 +29,8 @@
     evaluate(u, target, atk, zone, side, cfg) {
       const C = Combat(), z = cfg.body.zones[zone], m = cfg.meters, V = cfg.ai.value;
       const behind = AI.isBehind(u, target, cfg);
-      const p = C.hitChance(C.attackValue(u, atk), C.defenseValue(target, behind, cfg) * z.hitDifficulty);
+      const p = C.hitChance(C.attackValue(u, atk) * Exp().attackFactor(u, target, cfg),
+        C.defenseValue(target, behind, cfg) * Exp().defenseFactor(target, u, zone, cfg) * z.hitDifficulty);
 
       let raw = C.expectedRaw(u, atk, zone, cfg);
       if (zone === 'torso' && behind) raw *= z.critBehind;
@@ -85,11 +87,14 @@
       const cfg = game.config, rng = game.rng;
       const t = u.tendencies || {};
       const opts = [];
+      // Experience x familiarity with this foe: sharper choices, better reads.
+      const insight = cfg.experience ? Exp().insight(u, target, cfg) : 1;
+      const noise = cfg.experience ? cfg.experience.misjudge * Math.max(0, 1.5 - insight) : 0;
       for (const atk of available) {
         for (const zone of atk.zones) {
           const side = AI.pickSide(zone, cfg, rng);
           const e = AI.evaluate(u, target, atk, zone, side, cfg);
-          let value = e.value;
+          let value = e.value * (1 + noise * (rng() * 2 - 1));
           if (atk.kind === 'shove' && u.wantsSpace) value += cfg.ai.value.space; // make room for a min-range attack
           const group = cfg.body.zones[zone].group;
           const score = e.p * value * (t[group] || 1) * (t[atk.name] || 1);
@@ -98,7 +103,7 @@
       }
       if (!opts.length) return null;
       const max = Math.max(...opts.map((o) => o.score));
-      const T = Math.max(0.01, u.temperature || cfg.ai.temperature);
+      const T = Math.max(0.01, (u.temperature || cfg.ai.temperature) / insight);
       let sum = 0;
       for (const o of opts) { o.w = Math.exp((o.score / max - 1) / T); sum += o.w; }
       let r = rng() * sum;
