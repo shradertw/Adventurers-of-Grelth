@@ -6,7 +6,7 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // Order used for swiping. Debug sits in the bottom strip, outside this order.
-  const SWIPE_TABS = ['party', 'enemies', 'log', 'stats', 'settings'];
+  const SWIPE_TABS = ['party', 'enemies', 'log', 'stats', 'items', 'settings'];
 
   class UI {
     constructor(app) {
@@ -175,31 +175,82 @@
       const units = app.game.units.filter((u) => u.team === team);
       const title = $(`[data-title="${team}"]`);
       if (team === 'enemy') {
-        const enc = app.encounter;
-        title.textContent = `Power ${G.Party.cost(app.enemyParty.members, app.templates)}/${enc.allowance}`;
+        title.textContent = `Power ${G.Party.cost(app.enemyParty.members, app.templates)}/${app.encounter.allowance}`;
       } else {
         title.textContent = `${app.data.heroParty.name} · ${app.data.heroParty.members.length}`;
       }
       const el = $(`[data-cards="${team}"]`);
-      if (!units.length) { el.innerHTML = '<p class="muted">None</p>'; return; }
-      el.innerHTML = units.map((u) => {
-        const pct = Math.max(0, (u.hp / u.maxHp) * 100);
-        return `<div class="card ${team} ${u.alive ? '' : 'dead'}" style="border-left-color:${esc(u.color)}">
-          <div class="card-head"><span>${esc(u.name)}</span><span>${u.alive ? esc(u.action) : 'dead'}</span></div>
-          <div class="bar"><span style="width:${pct}%"></span></div>
-          <dl class="kv">
-            <dt>HP</dt><dd>${fmt(u.hp)} / ${u.maxHp}</dd>
-            <dt>Cost</dt><dd>${u.cost}</dd>
-            <dt>Damage</dt><dd>${u.damageMin}–${u.damageMax}${u.aoeRadius > 0 ? ' AoE ' + u.aoeRadius : ''}</dd>
-            <dt>Miss</dt><dd>${Math.round(u.missChance * 100)}%</dd>
-            <dt>Range</dt><dd>${u.attackRange}</dd>
-            <dt>Cooldown</dt><dd>${u.attackCooldown}s</dd>
-            <dt>Speed</dt><dd>${u.moveSpeed}</dd>
-            <dt>Kills</dt><dd>${u.kills}</dd>
-            <dt>Dealt</dt><dd>${u.damageDealt}</dd>
-          </dl>
-        </div>`;
-      }).join('');
+      const sig = units.map((u) => u.id).join(',');
+      if (el.dataset.sig !== sig) {
+        el.dataset.sig = sig;
+        el.innerHTML = '';
+        if (!units.length) el.innerHTML = '<p class="muted">None</p>';
+        for (const u of units) el.append(this.buildCard(u));
+      }
+      // Live values only; structure (and open/closed state) stays put.
+      for (const u of units) {
+        const card = el.querySelector(`[data-uid="${u.id}"]`);
+        if (!card) continue;
+        card.classList.toggle('dead', !u.alive);
+        const set = (k, v) => { const n = card.querySelector(`[data-v="${k}"]`); if (n && n.textContent !== String(v)) n.textContent = v; };
+        set('action', u.alive ? u.action : 'dead');
+        set('hp', `${fmt(u.hp)}/${u.maxHp}`);
+        set('kills', u.kills);
+        set('dealt', u.damageDealt);
+        const bar = card.querySelector('[data-v="hpbar"]');
+        if (bar) bar.style.width = Math.max(0, (u.hp / u.maxHp) * 100) + '%';
+      }
+    }
+
+    // Collapsible card: summary = basic info; body = stats, weapon, armor (each collapsible).
+    buildCard(u) {
+      const h = G.h, w = u.weaponData, pct = (v) => Math.round(v * 100) + '%';
+      const open = this.cardOpen || (this.cardOpen = new Set());
+      const det = (key, cls, summary, ...body) => {
+        const d = h('details', { class: cls }, h('summary', {}, summary), ...body);
+        d.open = open.has(key);
+        d.addEventListener('toggle', (e) => { e.stopPropagation(); d.open ? open.add(key) : open.delete(key); });
+        return d;
+      };
+      const kv = (rows) => h('dl', { class: 'kv' }, rows.flatMap(([k, v, live]) => [h('dt', {}, k), h('dd', live ? { 'data-v': live } : {}, String(v))]));
+      const cd = +u.attackCooldown.toFixed(2);
+      const weaponLine = `${w.name} · ${u.damageMin}–${u.damageMax} · ${cd}s`;
+      const armorLine = `Armor · DR ${u.drFlat}/${pct(u.drPct)}`;
+      const key = u.memberUid || 'u' + u.id;
+
+      const weapon = det('w:' + key, 'sub', weaponLine, kv([
+        ['Type', w.type],
+        ['Damage', `${u.strength}+${w.damageBase}+${w.diceCount}d${w.diceSides}`],
+        ['AV', w.attackValue],
+        ['Weight', w.weight],
+        ['Reach', `${w.reach} → ${u.attackRange}`],
+        ['Speed', `${cd}s`],
+        ['AoE', w.aoeRadius || '–'],
+      ]));
+
+      const pieces = u.armorData.length
+        ? u.armorData.map((p) => det(`p:${key}:${p.slot}`, 'sub', `${p.name} · DR ${p.drFlat}/${pct(p.drPct)}`, kv([
+          ['Slot', p.slot], ['Material', p.material], ['DR flat', p.drFlat], ['DR %', pct(p.drPct)], ['Hindrance', p.hindrance],
+        ])))
+        : [h('p', { class: 'muted' }, 'None')];
+      const armor = det('a:' + key, 'sub', `${armorLine} · Hind ${u.hindrance}`, ...pieces);
+
+      const card = det('c:' + key, `card ${u.team}`,
+        h('div', { class: 'card-sum' },
+          h('div', { class: 'card-head' }, h('span', {}, u.name), h('span', { 'data-v': 'action' }, u.action)),
+          h('div', { class: 'bar' }, h('span', { 'data-v': 'hpbar' })),
+          h('div', { class: 'card-line muted' }, h('span', { 'data-v': 'hp' }), ` · ${weaponLine} · DR ${u.drFlat}/${pct(u.drPct)}`)),
+        h('div', { class: 'card-body' },
+          kv([
+            ['Str', u.strength], ['Dex', u.dexterity],
+            ['Attack', u.attack], ['Dodge', `${u.dodge} − ${u.hindrance} = ${u.dodgeEff}`],
+            ['Move', u.moveSpeed], ['Size', u.radius], ['Cost', u.cost],
+            ['Kills', u.kills, 'kills'], ['Dealt', u.damageDealt, 'dealt'],
+          ]),
+          weapon, armor));
+      card.dataset.uid = u.id;
+      card.style.borderLeftColor = u.color;
+      return card;
     }
 
     renderStats() {

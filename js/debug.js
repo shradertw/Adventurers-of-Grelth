@@ -25,6 +25,7 @@
         ['enemyParty', () => app.enemyParty],
         ['location', () => app.data.location],
         ['templates', () => app.data.templates],
+        ['items', () => app.data.items],
         ['runtime', () => runtime],
         ['settings', () => settings],
         ['stats', () => game.stats],
@@ -184,7 +185,7 @@
       else v = b.input.value;
       obj[b.key] = v;
       if (b.section === 'settings') { this.app.save(); this.app.ui.syncSettings(); }
-      if (['stats', 'heroParty', 'location', 'templates'].includes(b.section)) this.app.save();
+      if (['stats', 'heroParty', 'location', 'templates', 'items'].includes(b.section)) this.app.save();
       if (b.section === 'config' && b.key === 'size') this.app.renderer.resize();
     }
 

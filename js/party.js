@@ -3,25 +3,30 @@
 // Template: a unit definition (stats, look, cost). Editing it affects every
 //           member made from it.
 // Member:   { uid, template, overrides, spawn }. overrides holds only the
-//           fields changed on this member. spawn is { x, y, manual }.
+//           fields changed on this member (overrides.armor holds only changed
+//           slots). spawn is { x, y, manual }.
 (function (root) {
-  const NUM_FIELDS = ['cost', 'maxHp', 'damageMin', 'damageMax', 'missChance', 'attackRange',
-    'attackCooldown', 'moveSpeed', 'aoeRadius', 'radius'];
-  const STR_FIELDS = ['name', 'team', 'shape', 'color', 'sprite'];
+  const Combat = () => (typeof window !== 'undefined' ? window.G.Combat : require('./combat.js').Combat);
+
+  const NUM_FIELDS = ['cost', 'maxHp', 'strength', 'dexterity', 'dodge', 'moveSpeed', 'radius'];
+  const STR_FIELDS = ['name', 'team', 'shape', 'color', 'sprite', 'weapon'];
   const FIELDS = [...STR_FIELDS, ...NUM_FIELDS];
+  // Fields from before weapons/armor; stripped from old saves.
+  const OBSOLETE = ['damageMin', 'damageMax', 'missChance', 'attackRange', 'attackCooldown', 'aoeRadius'];
+  const SLOTS = ['head', 'torso', 'hands', 'legs', 'feet'];
+  const emptyArmor = () => ({ head: '', torso: '', hands: '', legs: '', feet: '' });
 
   let counter = 0;
   const uid = (p = 'm') => p + Date.now().toString(36) + (counter++).toString(36);
   const clone = (o) => JSON.parse(JSON.stringify(o));
 
   const FALLBACK = {
-    name: 'Unknown', team: 'enemy', cost: 1, maxHp: 50, damageMin: 5, damageMax: 8, missChance: 0.1,
-    attackRange: 4, attackCooldown: 1, moveSpeed: 12, aoeRadius: 0, radius: 3, shape: 'circle',
-    color: '#888888', sprite: '',
+    name: 'Unknown', team: 'enemy', cost: 1, maxHp: 50, strength: 3, dexterity: 3, dodge: 3,
+    moveSpeed: 12, radius: 3, shape: 'circle', color: '#888888', sprite: '', weapon: '',
   };
 
   const Party = {
-    NUM_FIELDS, STR_FIELDS, FIELDS, uid, clone,
+    NUM_FIELDS, STR_FIELDS, FIELDS, OBSOLETE, SLOTS, uid, clone, emptyArmor,
 
     newMember(template, extra = {}) {
       return Object.assign({ uid: uid(), template, overrides: {}, spawn: null }, extra);
@@ -29,7 +34,11 @@
 
     // Effective definition for a member: template + its overrides.
     resolve(member, templates) {
-      return Object.assign({}, FALLBACK, templates[member.template] || {}, member.overrides);
+      const t = templates[member.template] || {};
+      const o = member.overrides || {};
+      const r = Object.assign({}, FALLBACK, t, o);
+      r.armor = Object.assign(emptyArmor(), t.armor, o.armor);
+      return r;
     },
 
     cost(members, templates) {
@@ -90,10 +99,10 @@
       return members;
     },
 
-    // Units for Game.reset().
-    spawnList(members, templates, team) {
+    // Units for Game.reset(): resolved stats + derived combat numbers.
+    spawnList(members, templates, team, items, config) {
       return members.map((m) => ({
-        def: Object.assign(Party.resolve(m, templates), { team }),
+        def: (() => { const d = Object.assign(Party.resolve(m, templates), { team }); return Object.assign(d, Combat().derive(d, items, config)); })(),
         x: m.spawn ? m.spawn.x : 50,
         y: m.spawn ? m.spawn.y : 50,
         memberUid: m.uid,
@@ -119,24 +128,82 @@
         const v = Number(obj[k]);
         t[k] = Number.isFinite(v) ? v : FALLBACK[k];
       }
+      t.armor = emptyArmor();
+      if (obj.armor && typeof obj.armor === 'object') {
+        for (const s of SLOTS) if (typeof obj.armor[s] === 'string') t.armor[s] = obj.armor[s];
+      }
       if (t.team !== 'hero' && t.team !== 'enemy') t.team = fallbackTeam || 'enemy';
       if (t.shape !== 'circle' && t.shape !== 'square') t.shape = 'circle';
       if (!/^#[0-9a-f]{6}$/i.test(t.color)) t.color = FALLBACK.color;
       return t;
     },
 
-    exportJSON(def, id) {
-      const out = { format: 'grelth-unit', version: 1, id: id || Party.slug(def.name) };
-      for (const k of FIELDS) out[k] = def[k];
+    // Update a template/override object from an older save in place.
+    // gearFrom: template whose weapon/armor fill in when missing.
+    migrate(obj, gearFrom) {
+      for (const k of OBSOLETE) delete obj[k];
+      if (gearFrom) {
+        if (typeof obj.weapon !== 'string') obj.weapon = gearFrom.weapon || '';
+        if (!obj.armor || typeof obj.armor !== 'object') obj.armor = clone(gearFrom.armor || emptyArmor());
+      }
+      return obj;
+    },
+
+    // Unit JSON includes the items it uses so it can be imported anywhere.
+    exportJSON(def, id, items) {
+      const out = { format: 'grelth-unit', version: 2, id: id || Party.slug(def.name) };
+      Object.assign(out, Party.sanitize(def));
+      out.items = {};
+      for (const iid of [def.weapon, ...SLOTS.map((s) => (def.armor || {})[s])]) {
+        if (iid && items[iid]) out.items[iid] = Combat().sanitizeItem(items[iid]);
+      }
       return JSON.stringify(out, null, 2);
     },
 
-    // Accepts one unit object, an array, or { units: [...] }. Returns parsed templates.
+    // Accepts one unit or item object, an array of them, or { units: [...], items: [...] }.
     parseImport(text, fallbackTeam) {
       const data = JSON.parse(text);
-      const list = Array.isArray(data) ? data : Array.isArray(data.units) ? data.units : [data];
-      return list.filter((o) => o && typeof o === 'object')
-        .map((o) => ({ id: o.id || o.name, def: Party.sanitize(o, fallbackTeam) }));
+      let list;
+      if (Array.isArray(data)) list = data;
+      else if (Array.isArray(data.units) || Array.isArray(data.items)) list = [...(data.units || []), ...(Array.isArray(data.items) ? data.items : [])];
+      else list = [data];
+      const units = [], items = [];
+      for (const o of list) {
+        if (!o || typeof o !== 'object') continue;
+        if (o.format === 'grelth-item' || o.kind === 'weapon' || o.kind === 'armor') {
+          items.push({ id: o.id || o.name, item: Combat().sanitizeItem(o) });
+        } else {
+          const embedded = o.items && typeof o.items === 'object' && !Array.isArray(o.items) ? o.items : {};
+          const its = Object.entries(embedded).map(([iid, it]) => ({ id: iid, item: Combat().sanitizeItem(it) }));
+          units.push({ id: o.id || o.name, def: Party.sanitize(o, fallbackTeam), items: its });
+        }
+      }
+      return { units, items };
+    },
+
+    // Add parsed imports to the library. Items with an existing id are reused
+    // when identical, otherwise added under a new id (and units re-pointed).
+    applyImport(parsed, templates, items) {
+      const same = (a, b) => JSON.stringify(Combat().sanitizeItem(a)) === JSON.stringify(Combat().sanitizeItem(b));
+      const addItem = (id, item) => {
+        const key = Party.slug(id || item.name);
+        if (items[key] && same(items[key], item)) return key;
+        const nid = items[key] ? Party.uniqueId(key, items) : key;
+        items[nid] = Object.assign(item, { custom: true });
+        return nid;
+      };
+      const out = { units: [], items: [] };
+      for (const { id, item } of parsed.items) out.items.push(addItem(id, item));
+      for (const { id, def, items: its } of parsed.units) {
+        const remap = {};
+        for (const it of its) remap[it.id] = addItem(it.id, it.item);
+        if (def.weapon && remap[def.weapon]) def.weapon = remap[def.weapon];
+        for (const s of SLOTS) if (def.armor[s] && remap[def.armor[s]]) def.armor[s] = remap[def.armor[s]];
+        const nid = Party.uniqueId(id || def.name, templates);
+        templates[nid] = Object.assign(def, { custom: true });
+        out.units.push(nid);
+      }
+      return out;
     },
   };
 

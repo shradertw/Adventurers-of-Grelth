@@ -52,6 +52,7 @@
       <button class="tab" role="tab" data-tab="enemies">Enemies</button>
       <button class="tab" role="tab" data-tab="log">Log</button>
       <button class="tab" role="tab" data-tab="stats">Stats</button>
+      <button class="tab" role="tab" data-tab="items">Items</button>
       <button class="tab tab-icon" role="tab" data-tab="settings" aria-label="Settings" title="Settings">⚙</button>
     </nav>
 
@@ -72,6 +73,7 @@
       </div>
       <div class="panel" data-panel="log"><ol class="log-list" id="log-list"></ol></div>
       <div class="panel" data-panel="stats"></div>
+      <div class="panel" data-panel="items" id="items-panel"></div>
       <div class="panel" data-panel="settings">
         <h3>Battle</h3>
         <button class="btn primary" data-action="reset">Reset</button>
@@ -89,11 +91,13 @@
   </section>
 
   <script src="js/config.js"></script>
+  <script src="js/combat.js"></script>
   <script src="js/party.js"></script>
   <script src="js/game.js"></script>
   <script src="js/render.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/editor.js"></script>
+  <script src="js/items.js"></script>
   <script src="js/debug.js"></script>
   <script src="js/editmode.js"></script>
   <script src="js/main.js"></script>
