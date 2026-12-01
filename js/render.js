@@ -28,6 +28,12 @@
       this.scale = size / this.game.config.room.size;
     }
 
+    // Screen (client) coords -> world units.
+    toWorld(clientX, clientY) {
+      const r = this.canvas.getBoundingClientRect();
+      return { x: (clientX - r.left) / this.scale, y: (clientY - r.top) / this.scale };
+    }
+
     sprite(path) {
       if (!path) return null;
       let img = this.sprites[path];
@@ -53,14 +59,27 @@
         ctx.beginPath(); ctx.moveTo(w, i); ctx.lineTo(S - w, i); ctx.stroke();
       }
 
-      // Spawn points
-      for (const p of cfg.spawns.hero) this.spawnMarker(p, '#4fa3ff');
-      for (const p of cfg.spawns.enemy) this.spawnMarker(p, '#e05555');
+      // Spawn points: one per unit
+      const edit = this.edit || {};
+      for (const u of game.units) this.spawnMarker(u, edit.on, edit.selected === u.memberUid);
 
       // Dead units first, then living on top
       const units = [...game.units].sort((a, b) => a.alive - b.alive);
       for (const u of units) this.unit(u);
       for (const u of units) if (u.alive) this.hpBar(u);
+
+      // AoE impact rings
+      for (const i of game.impacts) {
+        const t = 1 - i.life / i.maxLife;
+        ctx.globalAlpha = 1 - t;
+        ctx.strokeStyle = i.color;
+        ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.arc(i.x, i.y, i.r * (0.4 + 0.6 * t), 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = i.color;
+        ctx.globalAlpha = (1 - t) * 0.25;
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
 
       // Floating text
       ctx.textAlign = 'center';
@@ -76,14 +95,21 @@
       ctx.globalAlpha = 1;
     }
 
-    spawnMarker(p, color) {
+    spawnMarker(u, editing, selected) {
       const ctx = this.ctx;
-      ctx.strokeStyle = color;
-      ctx.globalAlpha = 0.35;
-      ctx.lineWidth = 0.5;
+      const color = u.team === 'hero' ? '#4fa3ff' : '#e05555';
+      const r = u.radius + 1.5;
+      ctx.strokeStyle = selected ? '#d8a24a' : color;
+      ctx.globalAlpha = editing ? 0.9 : 0.35;
+      ctx.lineWidth = selected ? 0.8 : 0.5;
       ctx.setLineDash([1.2, 1]);
-      ctx.beginPath(); ctx.arc(p.x, p.y, 5.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(u.spawnX, u.spawnY, r, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
+      if (editing) {
+        ctx.fillStyle = color;
+        ctx.globalAlpha = 0.15;
+        ctx.fill();
+      }
       ctx.globalAlpha = 1;
     }
 

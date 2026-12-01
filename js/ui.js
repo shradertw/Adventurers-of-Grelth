@@ -15,7 +15,7 @@
       this.toggle = $('#menu-toggle');
       this.popup = $('#popup');
       this.logList = $('#log-list');
-      this.state = { menuOpen: false, tab: 'party' };
+      this.state = { menuOpen: false, tab: 'party', editing: '' };
 
       this.bindMenu();
       this.bindSwipe();
@@ -121,6 +121,7 @@
         const a = b.dataset.action;
         if (a === 'reset') this.app.resetBattle();
         if (a === 'clear-data') this.app.clearData();
+        if (a === 'edit-party') this.app.editor.open(b.dataset.team);
       });
       $('#popup-reset').addEventListener('click', () => this.app.resetBattle());
     }
@@ -160,7 +161,7 @@
     // ---- tab contents ----------------------------------------------------
     // force=true re-renders immediately; otherwise called on a timer.
     refresh(force) {
-      if (!this.state.menuOpen) return;
+      if (!this.state.menuOpen || !this.app.debug) return; // not fully started yet
       const tab = this.state.tab;
       if (tab === 'party') this.renderUnits('party', 'hero');
       else if (tab === 'enemies') this.renderUnits('enemies', 'enemy');
@@ -169,17 +170,27 @@
     }
 
     renderUnits(panel, team) {
-      const units = this.app.game.units.filter((u) => u.team === team);
-      const el = $(`[data-panel="${panel}"]`);
+      const { app } = this;
+      if (this.state.editing === team) return; // editor is static while open
+      const units = app.game.units.filter((u) => u.team === team);
+      const title = $(`[data-title="${team}"]`);
+      if (team === 'enemy') {
+        const enc = app.encounter;
+        title.textContent = `Power ${G.Party.cost(app.enemyParty.members, app.templates)}/${enc.allowance}`;
+      } else {
+        title.textContent = `${app.data.heroParty.name} · ${app.data.heroParty.members.length}`;
+      }
+      const el = $(`[data-cards="${team}"]`);
       if (!units.length) { el.innerHTML = '<p class="muted">None</p>'; return; }
       el.innerHTML = units.map((u) => {
         const pct = Math.max(0, (u.hp / u.maxHp) * 100);
-        return `<div class="card ${team} ${u.alive ? '' : 'dead'}">
+        return `<div class="card ${team} ${u.alive ? '' : 'dead'}" style="border-left-color:${esc(u.color)}">
           <div class="card-head"><span>${esc(u.name)}</span><span>${u.alive ? esc(u.action) : 'dead'}</span></div>
           <div class="bar"><span style="width:${pct}%"></span></div>
           <dl class="kv">
             <dt>HP</dt><dd>${fmt(u.hp)} / ${u.maxHp}</dd>
-            <dt>Damage</dt><dd>${u.damageMin}–${u.damageMax}</dd>
+            <dt>Cost</dt><dd>${u.cost}</dd>
+            <dt>Damage</dt><dd>${u.damageMin}–${u.damageMax}${u.aoeRadius > 0 ? ' AoE ' + u.aoeRadius : ''}</dd>
             <dt>Miss</dt><dd>${Math.round(u.missChance * 100)}%</dd>
             <dt>Range</dt><dd>${u.attackRange}</dd>
             <dt>Cooldown</dt><dd>${u.attackCooldown}s</dd>

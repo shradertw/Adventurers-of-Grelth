@@ -15,10 +15,16 @@
 
     // Sections shown, in order. Each is [label, getter].
     sections() {
-      const { game, runtime, settings, ui } = this.app;
+      const { app } = this;
+      const { game, runtime, settings, ui } = app;
       return [
         ['state', () => game.state],
         ['units', () => game.units],
+        ['edit', () => app.edit],
+        ['heroParty', () => app.data.heroParty],
+        ['enemyParty', () => app.enemyParty],
+        ['location', () => app.data.location],
+        ['templates', () => app.data.templates],
         ['runtime', () => runtime],
         ['settings', () => settings],
         ['stats', () => game.stats],
@@ -28,11 +34,14 @@
     }
 
     structureSignature() {
-      const g = this.app.game, c = g.config;
+      const { app } = this, g = app.game;
+      // Structure only (keys + array lengths), so value changes don't trigger rebuilds.
+      const keys = (v) => (v && typeof v === 'object'
+        ? (Array.isArray(v) ? '[' + v.map(keys).join(',') + ']' : '{' + Object.keys(v).map((k) => k + ':' + keys(v[k])).join(',') + '}')
+        : '');
       return [
         g.units.map((u) => u.id).join(','),
-        c.party.length, c.enemies.length, c.spawns.hero.length, c.spawns.enemy.length,
-        Object.keys(c.unitTypes).join(','),
+        keys(app.data), keys(app.enemyParty), keys(g.config), JSON.stringify(app.edit),
       ].join('|');
     }
 
@@ -77,15 +86,33 @@
       btn('Kill enemies', () => app.game.killTeam('enemy'));
       btn('Kill party', () => app.game.killTeam('hero'));
 
-      const sel = document.createElement('select');
-      for (const k of Object.keys(app.game.config.unitTypes)) {
-        const o = document.createElement('option');
-        o.value = k; o.textContent = k;
-        sel.appendChild(o);
-      }
-      wrap.appendChild(sel);
-      btn('Spawn', () => { app.game.spawnAt(sel.value); app.ui.hidePopup(); });
-      return wrap;
+      return this.buildEditControls(wrap);
+    }
+
+    // Edit Mode: toggle + Add/Edit/Remove + team/template for Add.
+    buildEditControls(top) {
+      const { app } = this, e = app.edit, h = G.h;
+      const frag = document.createDocumentFragment();
+      frag.append(top);
+      const modeBtn = (m, label) => h('button', {
+        class: 'btn small' + (e.mode === m ? ' on' : ''),
+        onclick: () => { e.mode = m; e.selected = ''; app.editMode.closeInspector(); this.build(); },
+      }, label);
+      const teamSel = h('select', { onchange: (ev) => { e.addTeam = ev.target.value; e.addTemplate = ''; this.build(); } },
+        ['hero', 'enemy'].map((t) => h('option', { value: t, selected: t === e.addTeam }, t)));
+      const tpls = Object.entries(app.templates).filter(([, t]) => t.team === e.addTeam);
+      if (!tpls.some(([id]) => id === e.addTemplate)) e.addTemplate = tpls.length ? tpls[0][0] : '';
+      const tplSel = h('select', { onchange: (ev) => { e.addTemplate = ev.target.value; } },
+        tpls.map(([id, t]) => h('option', { value: id, selected: id === e.addTemplate }, t.name)));
+
+      frag.append(h('div', { class: 'dbg-controls' },
+        h('label', { class: 'check' },
+          h('input', { type: 'checkbox', checked: e.on, onchange: (ev) => { app.editMode.setOn(ev.target.checked); this.build(); } }),
+          'Edit Mode'),
+        e.on ? [modeBtn('add', 'Add'), modeBtn('edit', 'Edit'), modeBtn('remove', 'Remove')] : null,
+      ));
+      if (e.on && e.mode === 'add') frag.append(h('div', { class: 'dbg-controls' }, teamSel, tplSel));
+      return frag;
     }
 
     buildNode(value, label, path) {
@@ -157,7 +184,7 @@
       else v = b.input.value;
       obj[b.key] = v;
       if (b.section === 'settings') { this.app.save(); this.app.ui.syncSettings(); }
-      if (b.section === 'stats') this.app.save();
+      if (['stats', 'heroParty', 'location', 'templates'].includes(b.section)) this.app.save();
       if (b.section === 'config' && b.key === 'size') this.app.renderer.resize();
     }
 

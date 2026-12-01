@@ -1,0 +1,347 @@
+// Edit Party: members, templates, encounter allowance/pool, import/export.
+(function (G) {
+  const { Party } = G;
+
+  const LABELS = {
+    name: 'Name', color: 'Color', shape: 'Shape', sprite: 'Sprite', team: 'Team', cost: 'Cost',
+    maxHp: 'HP', damageMin: 'Dmg min', damageMax: 'Dmg max', missChance: 'Miss', attackRange: 'Range',
+    attackCooldown: 'Cooldown', moveSpeed: 'Speed', aoeRadius: 'AoE', radius: 'Size',
+  };
+  const MEMBER_FIELDS = Party.FIELDS.filter((f) => f !== 'team');
+  const TEMPLATE_FIELDS = Party.FIELDS;
+
+  // Tiny DOM helper: h('div', { class: 'x', onclick: fn }, child, 'text', ...)
+  function h(tag, attrs = {}, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else if (k === 'class') el.className = v;
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) el.append(c);
+    return el;
+  }
+
+  class Editor {
+    constructor(app) {
+      this.app = app;
+      this.team = '';
+      this.open_ = new Set();   // open <details> keys kept across rebuilds
+      this.bindImport();
+    }
+
+    open(team) {
+      if (this.team && this.team !== team) this.close();
+      this.team = team;
+      this.app.ui.state.editing = team;
+      const panel = document.querySelector(`[data-editor="${team}"]`).parentElement;
+      panel.querySelector('.view').hidden = true;
+      this.build();
+    }
+
+    close() {
+      const team = this.team;
+      if (!team) return;
+      const host = document.querySelector(`[data-editor="${team}"]`);
+      host.innerHTML = '';
+      host.parentElement.querySelector('.view').hidden = false;
+      this.team = '';
+      this.app.ui.state.editing = '';
+      this.app.ui.refresh(true);
+    }
+
+    // Open the editor on one member (from the Edit Mode inspector).
+    focusMember(team, uid) {
+      const ui = this.app.ui;
+      if (!ui.state.menuOpen) ui.setMenu(true);
+      ui.setTab(team === 'hero' ? 'party' : 'enemies');
+      this.open_.add('m:' + uid);
+      this.open(team);
+      const el = document.querySelector(`[data-key="m:${uid}"]`);
+      if (el) el.scrollIntoView({ block: 'start' });
+    }
+
+    get party() { return this.app.party(this.team); }
+    get templates() { return this.app.templates; }
+
+    changed() {
+      this.app.save();
+      this.app.debug.signature = ''; // structure may have changed
+    }
+
+    status(msg) {
+      const el = document.querySelector(`[data-editor="${this.team}"] .ed-status`);
+      if (el) { el.textContent = msg; clearTimeout(this.statusT); this.statusT = setTimeout(() => (el.textContent = ''), 2500); }
+    }
+
+    // Rebuild after the current event, keeping focus on the same field.
+    rebuild() {
+      setTimeout(() => {
+        const f = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.f : '';
+        this.build();
+        if (f) { const el = document.querySelector(`[data-f="${f}"]`); if (el) el.focus(); }
+      }, 0);
+    }
+
+    // ---- build -------------------------------------------------------------
+    build() {
+      if (!this.team) return;
+      const host = document.querySelector(`[data-editor="${this.team}"]`);
+      const scroll = document.getElementById('tab-body').scrollTop;
+      host.innerHTML = '';
+      const { app, team } = this;
+
+      host.append(h('div', { class: 'panel-head' },
+        h('b', {}, 'Edit Party'),
+        h('span', { class: 'ed-status muted' }),
+        h('span', { class: 'spacer' }),
+        team === 'enemy' ? h('button', { class: 'btn small', onclick: () => { app.resetBattle(); this.build(); } }, 'Re-roll') : null,
+        h('button', { class: 'btn small', onclick: () => app.respawn(true) }, 'Restart'),
+        h('button', { class: 'btn small primary', onclick: () => this.close() }, 'Done'),
+      ));
+
+      if (team === 'enemy') host.append(this.buildEncounter());
+      else host.append(this.buildPartyName());
+
+      // Members
+      const cost = Party.cost(this.party.members, this.templates);
+      host.append(h('h3', {}, `Members · ${this.party.members.length}` + (team === 'enemy' ? ` · Power ${cost}` : '')));
+      for (const m of this.party.members) host.append(this.buildMember(m));
+      host.append(this.buildAdd());
+
+      // Templates
+      host.append(h('div', { class: 'panel-head sub' },
+        h('h3', {}, 'Templates'),
+        h('button', { class: 'btn small', onclick: () => this.openImport() }, 'Import'),
+      ));
+      for (const [id, t] of Object.entries(this.templates)) {
+        if (t.team === team) host.append(this.buildTemplate(id, t));
+      }
+      document.getElementById('tab-body').scrollTop = scroll;
+    }
+
+    buildPartyName() {
+      const p = this.app.data.heroParty;
+      return h('label', { class: 'num row' }, 'Name ',
+        h('input', { type: 'text', value: p.name, onchange: (e) => { p.name = e.target.value; this.changed(); } }));
+    }
+
+    buildEncounter() {
+      const enc = this.app.encounter;
+      const input = h('input', { type: 'number', min: 0, step: 1, value: enc.allowance });
+      const set = (v) => { enc.allowance = Math.max(0, Math.round(v) || 0); input.value = enc.allowance; this.changed(); };
+      input.addEventListener('change', () => set(+input.value));
+      const pool = Object.entries(this.templates).filter(([, t]) => t.team === 'enemy');
+      return h('div', {},
+        h('h3', {}, enc.name),
+        h('div', { class: 'row stepper-row' }, 'Power ',
+          h('div', { class: 'stepper' },
+            h('button', { class: 'btn small', onclick: () => set(enc.allowance - 1) }, '−'),
+            input,
+            h('button', { class: 'btn small', onclick: () => set(enc.allowance + 1) }, '+'),
+          )),
+        h('div', { class: 'pool' }, pool.map(([id, t]) => h('label', { class: 'check' },
+          h('input', {
+            type: 'checkbox', checked: enc.pool.includes(id),
+            onchange: (e) => {
+              enc.pool = e.target.checked ? [...new Set([...enc.pool, id])] : enc.pool.filter((p) => p !== id);
+              this.changed();
+            },
+          }),
+          `${t.name} (${t.cost})`))),
+      );
+    }
+
+    // A <details> block that remembers its open state.
+    details(key, summary, body) {
+      const d = h('details', { class: 'ed-item', 'data-key': key }, h('summary', {}, summary), body);
+      d.open = this.open_.has(key);
+      d.addEventListener('toggle', () => (d.open ? this.open_.add(key) : this.open_.delete(key)));
+      return d;
+    }
+
+    summary(def, extra) {
+      return [h('span', { class: 'swatch ' + def.shape, style: `background:${def.color}` }),
+        h('span', { class: 'ed-name' }, def.name), h('span', { class: 'muted' }, extra)];
+    }
+
+    buildMember(m) {
+      const T = this.templates;
+      const def = Party.resolve(m, T);
+      const base = T[m.template] || {};
+      const tplName = base.name || m.template;
+      const nChanged = Object.keys(m.overrides).length;
+
+      const fields = this.fieldGrid('m:' + m.uid, MEMBER_FIELDS, (k) => def[k], (k) => k in m.overrides, (k, v) => {
+        if (v === base[k]) delete m.overrides[k]; else m.overrides[k] = v;
+        this.changed();
+        this.rebuild();
+      });
+
+      const actions = h('div', { class: 'ed-actions' },
+        h('button', { class: 'btn small', onclick: () => this.saveMember(m) }, 'Save'),
+        h('button', { class: 'btn small', onclick: () => this.exportDef(Party.resolve(m, T), Party.slug(def.name)) }, 'Export'),
+        nChanged ? h('button', { class: 'btn small', onclick: () => { m.overrides = {}; this.changed(); this.build(); } }, 'Clear') : null,
+        h('button', { class: 'btn small danger', onclick: () => this.removeMember(m) }, 'Remove'),
+      );
+
+      return this.details('m:' + m.uid,
+        this.summary(def, `${def.name !== tplName ? ' ' + tplName : ''}${nChanged ? '*' : ''} · ${def.cost}`),
+        h('div', { class: 'ed-body' }, fields, actions));
+    }
+
+    buildAdd() {
+      const opts = Object.entries(this.templates).filter(([, t]) => t.team === this.team);
+      const sel = h('select', {}, opts.map(([id, t]) => h('option', { value: id }, `${t.name} (${t.cost})`)));
+      return h('div', { class: 'row add-row' }, sel,
+        h('button', { class: 'btn small', onclick: () => this.addMember(sel.value) }, 'Add'));
+    }
+
+    buildTemplate(id, t) {
+      const base = G.CONFIG.unitTemplates[id];
+      const modified = base && JSON.stringify(Party.sanitize(base)) !== JSON.stringify(Party.sanitize(t));
+      const fields = this.fieldGrid('t:' + id, TEMPLATE_FIELDS, (k) => t[k], () => false, (k, v) => {
+        t[k] = v;
+        this.changed();
+        this.rebuild();
+      });
+      const actions = h('div', { class: 'ed-actions' },
+        t.team === this.team ? h('button', { class: 'btn small', onclick: () => this.addMember(id) }, 'Add') : null,
+        h('button', { class: 'btn small', onclick: () => this.exportDef(t, id) }, 'Export'),
+        base
+          ? (modified ? h('button', { class: 'btn small', onclick: () => { this.app.data.templates[id] = Party.clone(base); this.changed(); this.build(); } }, 'Reset') : null)
+          : h('button', { class: 'btn small danger', onclick: () => this.deleteTemplate(id) }, 'Delete'),
+      );
+      return this.details('t:' + id,
+        this.summary(t, `${Party.slug(t.name) !== id ? ' ' + id : ''}${modified ? '*' : ''}${t.custom ? ' · saved' : ''} · ${t.cost}`),
+        h('div', { class: 'ed-body' }, fields, actions));
+    }
+
+    // Grid of inputs. get(k) -> value, isChanged(k) -> bool, set(k, v).
+    fieldGrid(prefix, keys, get, isChanged, set) {
+      const grid = h('div', { class: 'ed-grid' });
+      for (const k of keys) {
+        const v = get(k);
+        let input;
+        if (k === 'shape') {
+          input = h('select', {}, ['circle', 'square'].map((s) => h('option', { value: s, selected: s === v }, s)));
+        } else if (k === 'team') {
+          input = h('select', {}, ['hero', 'enemy'].map((s) => h('option', { value: s, selected: s === v }, s)));
+        } else if (k === 'color') {
+          input = h('input', { type: 'color', value: v });
+        } else if (Party.NUM_FIELDS.includes(k)) {
+          input = h('input', { type: 'number', step: 'any', value: v });
+        } else {
+          input = h('input', { type: 'text', value: v });
+        }
+        input.dataset.f = prefix + ':' + k;
+        input.addEventListener('change', () => {
+          let val = input.value;
+          if (Party.NUM_FIELDS.includes(k)) { val = parseFloat(val); if (!Number.isFinite(val)) return; }
+          set(k, val);
+        });
+        grid.append(h('label', { class: isChanged(k) ? 'changed' : '' }, h('span', {}, LABELS[k] || k), input));
+      }
+      return grid;
+    }
+
+    // ---- actions -----------------------------------------------------------
+    addMember(templateId) {
+      if (!templateId) return;
+      const m = Party.newMember(templateId);
+      this.party.members.push(m);
+      this.open_.add('m:' + m.uid);
+      this.changed();
+      this.build();
+      this.status('Added');
+    }
+
+    removeMember(m) {
+      this.party.members = this.party.members.filter((x) => x !== m);
+      this.changed();
+      this.build();
+    }
+
+    // Member -> new reusable template; the member then uses it.
+    saveMember(m) {
+      const T = this.app.data.templates;
+      const def = Party.resolve(m, T);
+      const id = Party.uniqueId(def.name, T);
+      T[id] = Object.assign(Party.sanitize(def, this.team), { team: this.team, custom: true });
+      m.template = id;
+      m.overrides = {};
+      this.changed();
+      this.build();
+      this.status(`Saved ${id}`);
+    }
+
+    deleteTemplate(id) {
+      const used = [...this.app.data.heroParty.members, ...this.app.enemyParty.members].some((m) => m.template === id);
+      if (used) { this.status('In use'); return; }
+      delete this.app.data.templates[id];
+      for (const enc of this.app.data.location.encounters) enc.pool = enc.pool.filter((p) => p !== id);
+      this.changed();
+      this.build();
+    }
+
+    // Export: copy JSON to clipboard and download a .json file.
+    async exportDef(def, id) {
+      const json = Party.exportJSON(def, id);
+      let downloaded = false, copied = false;
+      try {
+        const a = h('a', { href: URL.createObjectURL(new Blob([json], { type: 'application/json' })), download: `${id}.json` });
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        downloaded = true;
+      } catch {}
+      try {
+        if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(json); copied = true; }
+      } catch {}
+      this.status([downloaded && 'Downloaded', copied && 'Copied'].filter(Boolean).join(' + ') || 'Export failed');
+    }
+
+    // ---- import dialog -----------------------------------------------------
+    bindImport() {
+      const dlg = document.getElementById('import');
+      const text = document.getElementById('import-text');
+      const msg = document.getElementById('import-msg');
+      document.getElementById('import-file').addEventListener('change', async (e) => {
+        const f = e.target.files[0];
+        if (f) text.value = await f.text();
+        e.target.value = '';
+      });
+      dlg.addEventListener('click', (e) => {
+        const a = e.target.closest('[data-action]');
+        if (!a) return;
+        if (a.dataset.action === 'import-cancel') dlg.hidden = true;
+        if (a.dataset.action === 'import-go') {
+          try {
+            const list = Party.parseImport(text.value, this.team || 'enemy');
+            if (!list.length) throw new Error('No units');
+            const T = this.app.data.templates;
+            const ids = list.map(({ id, def }) => {
+              const nid = Party.uniqueId(id || def.name, T);
+              T[nid] = Object.assign(def, { custom: true });
+              return nid;
+            });
+            this.changed();
+            dlg.hidden = true;
+            if (this.team) { this.build(); this.status(`Imported ${ids.join(', ')}`); }
+          } catch (err) {
+            msg.textContent = 'Invalid JSON: ' + err.message;
+          }
+        }
+      });
+    }
+
+    openImport() {
+      document.getElementById('import-text').value = '';
+      document.getElementById('import-msg').textContent = '';
+      document.getElementById('import').hidden = false;
+    }
+  }
+
+  G.Editor = Editor;
+  G.h = h;
+})(window.G = window.G || {});
