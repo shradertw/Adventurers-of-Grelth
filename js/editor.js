@@ -5,6 +5,7 @@
   const LABELS = {
     name: 'Name', color: 'Color', shape: 'Shape', sprite: 'Sprite', team: 'Team', cost: 'Cost',
     maxHp: 'HP', strength: 'Str', dexterity: 'Dex', dodge: 'Dodge', moveSpeed: 'Speed', radius: 'Size',
+    experience: 'Exp', family: 'Family',
     weapon: 'Weapon', head: 'Head', torso: 'Torso', arms: 'Arms', hands: 'Hands', legs: 'Legs', feet: 'Feet',
   };
   const pct = (v) => Math.round(v * 100) + '%';
@@ -209,6 +210,18 @@
             this.changed();
             this.rebuild();
           }),
+          this.famGrid('m:' + m.uid, def.familiarity, G.Exp.base(def.experience, def.expXp, G.CONFIG), (cat, k, v) => {
+            const p = m.progress || (m.progress = { expXp: 0, familiarity: Party.emptyFam() });
+            p.familiarity[cat] = p.familiarity[cat] || {};
+            p.familiarity[cat][k] = v;
+            this.changed();
+            this.rebuild();
+          }, { value: def.expXp, set: (v) => {
+            const p = m.progress || (m.progress = { expXp: 0, familiarity: Party.emptyFam() });
+            p.expXp = v;
+            this.changed();
+            this.rebuild();
+          } }),
           actions));
     }
 
@@ -245,6 +258,12 @@
         h('div', { class: 'ed-body' }, h('p', { class: 'derived muted' }, derivedLine(Party.resolve({ template: id }, this.templates), this.app.items)), fields, armor,
           this.tendencyGrid('t:' + id, Object.assign(Party.neutralTendencies(), t.tendencies), (k, v) => {
             t.tendencies = Object.assign(Party.neutralTendencies(), t.tendencies, { [k]: v });
+            this.changed();
+            this.rebuild();
+          }),
+          this.famGrid('t:' + id, Object.assign(Party.emptyFam(), t.familiarity), t.experience || 1, (cat, k, v) => {
+            t.familiarity = Object.assign(Party.emptyFam(), t.familiarity);
+            t.familiarity[cat] = Object.assign({}, t.familiarity[cat], { [k]: v });
             this.changed();
             this.rebuild();
           }),
@@ -311,6 +330,35 @@
       }
       const d = h('details', { class: 'sub tend' }, h('summary', {}, 'Tendencies'), grid);
       const key = prefix + ':tend';
+      d.open = this.open_.has(key);
+      d.addEventListener('toggle', (e) => { e.stopPropagation(); d.open ? this.open_.add(key) : this.open_.delete(key); });
+      return d;
+    }
+
+    // Familiarity xp per category (multiplier shown), optional Battle XP, add row.
+    famGrid(prefix, fam, E, set, battleXp) {
+      const X = G.Exp, cfg = G.CONFIG;
+      const grid = h('div', { class: 'ed-grid fam-grid' });
+      if (battleXp) {
+        const input = h('input', { type: 'number', step: 'any', min: 0, value: battleXp.value });
+        input.dataset.f = prefix + ':expXp';
+        input.addEventListener('change', () => { const v = parseFloat(input.value); if (Number.isFinite(v) && v >= 0) battleXp.set(v); });
+        grid.append(h('label', {}, h('span', {}, `Battle XP · E ${(+E.toFixed(3))}`), input));
+      }
+      for (const cat of Party.FAM_CATS) {
+        for (const [k, xp] of Object.entries(fam[cat] || {})) {
+          const input = h('input', { type: 'number', step: 'any', min: 0, value: +(+xp).toFixed(1) });
+          input.dataset.f = `${prefix}:fam.${cat}.${k}`;
+          input.addEventListener('change', () => { const v = parseFloat(input.value); if (Number.isFinite(v) && v >= 0) set(cat, k, v); });
+          grid.append(h('label', {}, h('span', {}, `${cat} · ${k} ×${(+X.mult(xp, E, cfg).toFixed(2))}`), input));
+        }
+      }
+      const catSel = h('select', {}, Party.FAM_CATS.map((c) => h('option', { value: c }, c)));
+      const keyIn = h('input', { type: 'text', placeholder: 'key' });
+      const add = h('div', { class: 'row add-row' }, catSel, keyIn,
+        h('button', { class: 'btn small', onclick: () => { const k = keyIn.value.trim(); if (k) set(catSel.value, k, 0); } }, 'Add'));
+      const d = h('details', { class: 'sub tend' }, h('summary', {}, 'Familiarity'), grid, add);
+      const key = prefix + ':fam';
       d.open = this.open_.has(key);
       d.addEventListener('toggle', (e) => { e.stopPropagation(); d.open ? this.open_.add(key) : this.open_.delete(key); });
       return d;

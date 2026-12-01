@@ -3,6 +3,7 @@
   const req = (name, key) => (typeof window !== 'undefined' ? window.G[key] : require('./' + name)[key]);
   const Combat = () => req('combat.js', 'Combat');
   const AI = () => req('ai.js', 'AI');
+  const Exp = () => req('experience.js', 'Exp');
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -164,7 +165,7 @@
         u.down -= dt;
         if (u.down <= 0) { u.down = 0; u.stance = u.maxStance * m.downRecover; u.lastStanceHit = t; u.grace = m.getUpGrace; this.emit('getUp', { unit: u }); }
       } else if (t - u.lastStanceHit > m.stanceRegenDelay) {
-        u.stance = Math.min(u.maxStance, u.stance + m.stanceRegen * dt);
+        u.stance = Math.min(u.maxStance, u.stance + m.stanceRegen * (u.E || 1) * dt);
       }
       if (u.grace > 0) u.grace = Math.max(0, u.grace - dt);
       if (u.stunned > 0) u.stunned = Math.max(0, u.stunned - dt);
@@ -248,8 +249,17 @@
       const loc = (c.side ? c.side + c.zone[0].toUpperCase() + c.zone.slice(1) : c.zone);
 
       const behind = AI().isBehind(u, target, cfg);
-      const p = C.hitChance(C.attackValue(u, atk), C.defenseValue(target, behind, cfg) * z.hitDifficulty);
+      const X = Exp(), xg = cfg.experience ? cfg.experience.gain : null;
+      const p = C.hitChance(C.attackValue(u, atk) * X.attackFactor(u, target, cfg),
+        C.defenseValue(target, behind, cfg) * X.defenseFactor(target, u, c.zone, cfg) * z.hitDifficulty);
       const hit = this.rng() < p;
+      // Learning: weapon use, and both sides learn about each other.
+      if (xg) {
+        const arch = u.disarmed ? 'unarmed' : u.weaponData.type;
+        if (atk.kind === 'weapon') X.gain(u, 'weapon', arch, xg.attack + (hit ? xg.hit : 0));
+        X.engage(u, target, xg.engage);
+        X.engage(target, u, xg.engage);
+      }
       this.attackFx.push({ type: atk.name, x: u.x, y: u.y, tx: target.x, ty: target.y, angle: ang, reach: Math.max(atk.max, 1) + u.radius, hit, color: u.color, life: cfg.fx.attackLife, maxLife: cfg.fx.attackLife });
 
       if (!hit) {
@@ -281,6 +291,13 @@
       if (target.down && dmg > 0) dmg = Math.round(dmg * cfg.combat.downedDamage);
       const offK = side && side !== cfg.body.weaponSide ? cfg.body.offHand : 1;
       const fx = [];
+
+      // Learning: armor worn on the struck zone.
+      if (cfg.experience) {
+        for (const pc of target.armorData || []) {
+          if ((pc.coverage || []).includes(zone)) Exp().gain(target, 'material', pc.material, cfg.experience.gain.armorHit);
+        }
+      }
 
       // Stance (all hits)
       const stanceDmg = AI().stanceDamage(u, atk, zone, raw, cfg, target);
@@ -351,7 +368,14 @@
         target.action = 'dead';
         target.targetId = 0;
         target.down = 0; target.stunned = 0; target.vx = target.vy = 0;
-        if (attacker) attacker.kills += 1;
+        if (attacker) {
+          attacker.kills += 1;
+          if (this.config.experience) {
+            const g = this.config.experience.gain;
+            Exp().gain(attacker, 'enemy', target.templateId, g.kill);
+            Exp().gain(attacker, 'family', target.family, g.killFamily);
+          }
+        }
         if (target.team === 'enemy') this.stats.enemiesKilled += 1;
         else this.stats.heroDeaths += 1;
         this.emit('death', { unit: target, killer: attacker });

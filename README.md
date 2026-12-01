@@ -42,6 +42,13 @@ Each attack targets one of 14 body locations (head, torso, left/right hand, fore
 
 All constants live in `CONFIG.body`, `archetypes`, `bodyAttacks`, `combat`, `meters`, `ai`.
 
+## Experience
+- **Experience (E)**, ~1.0, multiplies attack, defense, damage and stance recovery, speeds learning and sharpens AI choices. It grows with battles fought and kills: `E = base + 0.03 × ln(1 + battleXp / 30)`.
+- **Familiarity** per weapon archetype, armor material, enemy template and creature family, stored as xp: `m = 0.5 + 0.12 × ln(1 + xp × E / 150)` (9700 xp ≈ 1.0, fully trained). Counts as `m ^ 0.25`. Enemy familiarity uses template xp + 0.5 × family xp.
+- Gains: attacking with a weapon, being hit in armor, every exchange with an enemy, and kills (large). Rises forever, ever slower.
+- Heroes keep all progress after every battle, won or knocked out. Enemies use template values each encounter.
+- Constants: `CONFIG.experience`. Template `familiarity` sets starting xp; members store `progress`.
+
 ## Saves
 Saves store only fields changed from the base templates/items (data version 3), so base updates reach existing saves. Older saves are compared against `js/legacy.js` (the previous base values) to keep only real edits.
 
@@ -51,6 +58,7 @@ Saves store only fields changed from the base templates/items (data version 3), 
 | `js/config.js` | Tunable values: room, base unit + item templates, combat constants, defaults, formation, sim, fx |
 | `js/combat.js` | Body locations, attack lists, hit/damage formulas, item sanitize/export (no DOM) |
 | `js/ai.js` | Attack + location choice (no DOM) |
+| `js/experience.js` | Experience, familiarity, learning (no DOM) |
 | `js/legacy.js` | Old base values for migrating pre-v3 saves |
 | `js/party.js` | Templates, members, random encounter fill, spawn layout, import/export (no DOM) |
 | `js/game.js` | Simulation core incl. AoE damage (no DOM; runs under Node for testing) |

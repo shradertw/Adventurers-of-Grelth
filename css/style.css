@@ -296,3 +296,6 @@ details.sub > .kv { margin-bottom: 6px; font-size: 13px; }
 .coverage .check input { width: 15px; height: 15px; }
 details.sub.tend { margin-top: 8px; }
 .ed-grid label.tilted > span { color: var(--accent); }
+
+.fam-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.fam-grid label > span { font-size: 12px; }

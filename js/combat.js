@@ -169,7 +169,7 @@
       const w = u.disarmed ? FISTS : u.weaponData;
       let d = u.strength + w.damageBase;
       for (let i = 0; i < w.diceCount; i++) d += 1 + Math.floor(rng() * w.diceSides);
-      return Math.max(1, Math.round(d * atk.power * cfg.body.zones[zone].damage * (u.damageMult || 1)));
+      return Math.max(1, Math.round(d * atk.power * cfg.body.zones[zone].damage * (u.damageMult || 1) * (u.E || 1)));
     },
 
     // Average raw damage, used by the AI.
@@ -180,7 +180,7 @@
         return (u.strength * k.damageStr + (k.diceSides + 1) / 2) * cfg.body.zones[zone].damage;
       }
       const w = u.disarmed ? FISTS : u.weaponData;
-      return (u.strength + w.damageBase + w.diceCount * (w.diceSides + 1) / 2) * atk.power * cfg.body.zones[zone].damage * (u.damageMult || 1);
+      return (u.strength + w.damageBase + w.diceCount * (w.diceSides + 1) / 2) * atk.power * cfg.body.zones[zone].damage * (u.damageMult || 1) * (u.E || 1);
     },
 
     reduce(raw, target, zone, dtype, cfg) {

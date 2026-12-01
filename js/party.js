@@ -7,9 +7,12 @@
 //           slots). spawn is { x, y, manual }.
 (function (root) {
   const Combat = () => (typeof window !== 'undefined' ? window.G.Combat : require('./combat.js').Combat);
+  const Exp = () => (typeof window !== 'undefined' ? window.G.Exp : require('./experience.js').Exp);
+  const FAM_CATS = ['weapon', 'material', 'enemy', 'family'];
+  const emptyFam = () => ({ weapon: {}, material: {}, enemy: {}, family: {} });
 
-  const NUM_FIELDS = ['cost', 'maxHp', 'strength', 'dexterity', 'dodge', 'moveSpeed', 'radius'];
-  const STR_FIELDS = ['name', 'team', 'shape', 'color', 'sprite', 'weapon'];
+  const NUM_FIELDS = ['cost', 'maxHp', 'strength', 'dexterity', 'dodge', 'moveSpeed', 'radius', 'experience'];
+  const STR_FIELDS = ['name', 'team', 'family', 'shape', 'color', 'sprite', 'weapon'];
   const FIELDS = [...STR_FIELDS, ...NUM_FIELDS];
   // Fields from before weapons/armor; stripped from old saves.
   const OBSOLETE = ['damageMin', 'damageMax', 'missChance', 'attackRange', 'attackCooldown', 'aoeRadius'];
@@ -26,10 +29,11 @@
   const FALLBACK = {
     name: 'Unknown', team: 'enemy', cost: 1, maxHp: 50, strength: 3, dexterity: 3, dodge: 3,
     moveSpeed: 12, radius: 3, shape: 'circle', color: '#888888', sprite: '', weapon: '',
+    experience: 1, family: '',
   };
 
   const Party = {
-    NUM_FIELDS, STR_FIELDS, FIELDS, OBSOLETE, SLOTS, TENDENCY_KEYS, uid, clone, emptyArmor, neutralTendencies,
+    NUM_FIELDS, STR_FIELDS, FIELDS, OBSOLETE, SLOTS, TENDENCY_KEYS, FAM_CATS, uid, clone, emptyArmor, neutralTendencies, emptyFam,
 
     newMember(template, extra = {}) {
       return Object.assign({ uid: uid(), template, overrides: {}, spawn: null }, extra);
@@ -42,6 +46,11 @@
       const r = Object.assign({}, FALLBACK, t, o);
       r.armor = Object.assign(emptyArmor(), t.armor, o.armor);
       r.tendencies = Object.assign(neutralTendencies(), t.tendencies, member.tendencies);
+      // Familiarity xp: template defaults, replaced per key by this member's own progress.
+      const pf = (member.progress && member.progress.familiarity) || {};
+      r.familiarity = emptyFam();
+      for (const c of FAM_CATS) Object.assign(r.familiarity[c], (t.familiarity || {})[c], pf[c]);
+      r.expXp = (member.progress && member.progress.expXp) || 0;
       return r;
     },
 
@@ -115,7 +124,14 @@
     spawnList(members, templates, team, items, config) {
       for (const m of members) if (!m.tendencies) Party.rollTendencies(m, templates, config.ai.tendencyVariation);
       return members.map((m) => ({
-        def: (() => { const d = Object.assign(Party.resolve(m, templates), { team }); return Object.assign(d, Combat().derive(d, items, config)); })(),
+        def: (() => {
+          const d = Object.assign(Party.resolve(m, templates), { team, templateId: m.template });
+          Object.assign(d, Combat().derive(d, items, config));
+          d.E = config.experience ? Exp().base(d.experience, d.expXp, config) : 1;
+          d.famXp = clone(d.familiarity);
+          d.famGain = emptyFam();
+          return d;
+        })(),
         x: m.spawn ? m.spawn.x : 50,
         y: m.spawn ? m.spawn.y : 50,
         memberUid: m.uid,
@@ -166,6 +182,12 @@
       if (obj.armor && typeof obj.armor === 'object') {
         for (const s of SLOTS) if (typeof obj.armor[s] === 'string') t.armor[s] = obj.armor[s];
       }
+      t.familiarity = emptyFam();
+      if (obj.familiarity && typeof obj.familiarity === 'object') {
+        for (const c of FAM_CATS) for (const [k, v] of Object.entries(obj.familiarity[c] || {})) {
+          if (Number.isFinite(Number(v))) t.familiarity[c][k] = Number(v);
+        }
+      }
       t.tendencies = neutralTendencies();
       if (obj.tendencies && typeof obj.tendencies === 'object') {
         for (const k of TENDENCY_KEYS) { const v = Number(obj.tendencies[k]); if (Number.isFinite(v)) t.tendencies[k] = v; }
@@ -185,6 +207,9 @@
         if (!obj.armor || typeof obj.armor !== 'object') obj.armor = clone(gearFrom.armor || emptyArmor());
         obj.armor = Object.assign(emptyArmor(), obj.armor);
         if (!obj.tendencies) obj.tendencies = clone(gearFrom.tendencies || neutralTendencies());
+        if (!obj.familiarity) obj.familiarity = clone(gearFrom.familiarity || emptyFam());
+        if (typeof obj.experience !== 'number') obj.experience = gearFrom.experience || 1;
+        if (typeof obj.family !== 'string') obj.family = gearFrom.family || '';
       }
       return obj;
     },
