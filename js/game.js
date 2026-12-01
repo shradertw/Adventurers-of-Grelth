@@ -1,5 +1,6 @@
 // Simulation core. No DOM access, so it also runs under Node for testing.
 (function (root) {
+  const Combat = () => (typeof window !== 'undefined' ? window.G.Combat : require('./combat.js').Combat);
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
   class Game {
@@ -150,26 +151,28 @@
       u.lungeDx = (target.x - u.x) / (best || 1);
       u.lungeDy = (target.y - u.y) / (best || 1);
 
-      if (this.rng() < u.missChance) {
+      // Hit roll: attack / (attack + defender's effective dodge)
+      if (this.rng() >= Combat().hitChance(u.attack, target.dodgeEff)) {
         this.stats.misses += 1;
         this.addText(target, 'miss', '#aaa');
         this.emit('miss', { attacker: u, target });
         return;
       }
-      const dmg = Math.round(u.damageMin + this.rng() * (u.damageMax - u.damageMin));
+      const raw = Combat().rollDamage(u, this.rng);
 
       if (u.aoeRadius > 0) {
         // Splash: every living foe touching the circle around the impact point.
+        // Each target's own armor reduces the same roll.
         const p = { x: target.x, y: target.y };
         this.impacts.push({ x: p.x, y: p.y, r: u.aoeRadius, color: u.color, life: this.config.fx.impactLife, maxLife: this.config.fx.impactLife });
         const hit = foes.filter((f) => f.alive && dist(f, p) <= u.aoeRadius + f.radius);
-        for (const f of hit) this.applyDamage(u, f, dmg);
+        for (const f of hit) this.applyDamage(u, f, Combat().reduce(raw, f, this.config), raw);
       } else {
-        this.applyDamage(u, target, dmg);
+        this.applyDamage(u, target, Combat().reduce(raw, target, this.config), raw);
       }
     }
 
-    applyDamage(attacker, target, dmg) {
+    applyDamage(attacker, target, dmg, raw = dmg) {
       if (!target.alive) return;
       const dealt = Math.min(dmg, target.hp);
       target.hp -= dealt;
@@ -180,7 +183,7 @@
         attacker.damageDealt += dealt;
         if (attacker.team === 'hero') this.stats.damageDealt += dealt;
         else this.stats.damageTaken += dealt;
-        this.emit('hit', { attacker, target, damage: dmg });
+        this.emit('hit', { attacker, target, damage: dmg, raw });
       }
 
       if (target.hp <= 0) {

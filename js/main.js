@@ -18,16 +18,27 @@
   function loadData(saved) {
     const cfg = G.CONFIG, d = saved.data || {};
     const templates = Party.clone(cfg.unitTemplates);
-    for (const [id, t] of Object.entries(d.templates || {})) templates[id] = Object.assign({}, templates[id] || {}, t);
+    for (const [id, t] of Object.entries(d.templates || {})) {
+      // Older saves: drop pre-gear fields; gear comes from the base template or the team's default unit.
+      const base = cfg.unitTemplates[id];
+      const gearFrom = base || (t.team === 'hero' ? cfg.unitTemplates.adventurer : cfg.unitTemplates.grunt);
+      templates[id] = Party.migrate(Object.assign(Party.clone(base || {}), Party.clone(t)), gearFrom);
+    }
+
+    const items = Party.clone(cfg.itemTemplates);
+    for (const [id, it] of Object.entries(d.items || {})) items[id] = Object.assign(items[id] || {}, it);
 
     const heroParty = d.heroParty || {
       name: cfg.defaults.heroParty.name,
       members: cfg.defaults.heroParty.members.map((m) => Party.newMember(m.template)),
     };
-    heroParty.members.forEach((m) => { m.overrides = m.overrides || {}; if (!m.uid) m.uid = Party.uid(); });
+    heroParty.members.forEach((m) => {
+      m.overrides = Party.migrate(m.overrides || {});
+      if (!m.uid) m.uid = Party.uid();
+    });
 
     const location = d.location || Party.clone(cfg.defaults.location);
-    return { templates, heroParty, location };
+    return { templates, items, heroParty, location };
   }
 
   const saved = load();
@@ -53,6 +64,7 @@
     },
 
     get templates() { return app.data.templates; },
+    get items() { return app.data.items; },
     get encounter() {
       const list = app.data.location.encounters;
       return list[Math.min(app.runtime.encounterIndex, list.length - 1)];
@@ -78,8 +90,8 @@
       Party.layout(app.data.heroParty.members, 'hero', T, cfg);
       Party.layout(app.enemyParty.members, 'enemy', T, cfg);
       game.reset([
-        ...Party.spawnList(app.data.heroParty.members, T, 'hero'),
-        ...Party.spawnList(app.enemyParty.members, T, 'enemy'),
+        ...Party.spawnList(app.data.heroParty.members, T, 'hero', app.items, cfg),
+        ...Party.spawnList(app.enemyParty.members, T, 'enemy', app.items, cfg),
       ], newBattle);
       app.runtime.restartTimer = 0;
       app.ui.hidePopup();
@@ -105,6 +117,7 @@
   app.renderer.edit = app.edit;
   app.ui = new G.UI(app);
   app.editor = new G.Editor(app);
+  app.itemsUI = new G.ItemsUI(app);
   app.debug = new G.Debug(app);
   app.editMode = new G.EditMode(app);
   G.app = app; // handy from the browser console
@@ -114,7 +127,7 @@
   game.on((type, d) => {
     switch (type) {
       case 'battleStart': log(`${app.data.location.name}: ${app.encounter.name}`, 'start'); break;
-      case 'hit': log(`${d.attacker.name} hits ${d.target.name} for ${d.damage}`); break;
+      case 'hit': log(`${d.attacker.name} hits ${d.target.name} for ${d.damage}` + (d.raw !== d.damage ? ` (${d.raw}−${d.raw - d.damage})` : '')); break;
       case 'miss': log(`${d.attacker.name} misses ${d.target.name}`); break;
       case 'death': log(`${d.unit.name} dies`); break;
       case 'empty': if (!app.edit.on) log(!d.heroes ? 'Party empty' : 'No enemies', 'defeat'); break;

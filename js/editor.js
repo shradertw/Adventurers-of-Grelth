@@ -1,12 +1,19 @@
 // Edit Party: members, templates, encounter allowance/pool, import/export.
 (function (G) {
-  const { Party } = G;
+  const { Party, Combat } = G;
 
   const LABELS = {
     name: 'Name', color: 'Color', shape: 'Shape', sprite: 'Sprite', team: 'Team', cost: 'Cost',
-    maxHp: 'HP', damageMin: 'Dmg min', damageMax: 'Dmg max', missChance: 'Miss', attackRange: 'Range',
-    attackCooldown: 'Cooldown', moveSpeed: 'Speed', aoeRadius: 'AoE', radius: 'Size',
+    maxHp: 'HP', strength: 'Str', dexterity: 'Dex', dodge: 'Dodge', moveSpeed: 'Speed', radius: 'Size',
+    weapon: 'Weapon', head: 'Head', torso: 'Torso', hands: 'Hands', legs: 'Legs', feet: 'Feet',
   };
+  const pct = (v) => Math.round(v * 100) + '%';
+
+  // One-line combat summary for a resolved unit definition.
+  function derivedLine(def, items) {
+    const d = Combat.derive(def, items, G.CONFIG);
+    return `${d.weaponData.name} ${d.damageMin}–${d.damageMax} · ${+d.attackCooldown.toFixed(2)}s · Atk ${d.attack} · Dodge ${d.dodgeEff} · DR ${d.drFlat}/${pct(d.drPct)}`;
+  }
   const MEMBER_FIELDS = Party.FIELDS.filter((f) => f !== 'team');
   const TEMPLATE_FIELDS = Party.FIELDS;
 
@@ -178,6 +185,14 @@
         this.changed();
         this.rebuild();
       });
+      const ov = m.overrides.armor || {};
+      const armor = this.armorGrid('m:' + m.uid, (s) => def.armor[s], (s) => s in ov, (s, v) => {
+        const a = Object.assign({}, m.overrides.armor);
+        if (v === ((base.armor || {})[s] || '')) delete a[s]; else a[s] = v;
+        if (Object.keys(a).length) m.overrides.armor = a; else delete m.overrides.armor;
+        this.changed();
+        this.rebuild();
+      });
 
       const actions = h('div', { class: 'ed-actions' },
         h('button', { class: 'btn small', onclick: () => this.saveMember(m) }, 'Save'),
@@ -188,7 +203,7 @@
 
       return this.details('m:' + m.uid,
         this.summary(def, `${def.name !== tplName ? ' ' + tplName : ''}${nChanged ? '*' : ''} · ${def.cost}`),
-        h('div', { class: 'ed-body' }, fields, actions));
+        h('div', { class: 'ed-body' }, h('p', { class: 'derived muted' }, derivedLine(def, this.app.items)), fields, armor, actions));
     }
 
     buildAdd() {
@@ -206,6 +221,12 @@
         this.changed();
         this.rebuild();
       });
+      if (!t.armor) t.armor = Party.emptyArmor();
+      const armor = this.armorGrid('t:' + id, (s) => t.armor[s] || '', () => false, (s, v) => {
+        t.armor[s] = v;
+        this.changed();
+        this.rebuild();
+      });
       const actions = h('div', { class: 'ed-actions' },
         t.team === this.team ? h('button', { class: 'btn small', onclick: () => this.addMember(id) }, 'Add') : null,
         h('button', { class: 'btn small', onclick: () => this.exportDef(t, id) }, 'Export'),
@@ -215,7 +236,7 @@
       );
       return this.details('t:' + id,
         this.summary(t, `${Party.slug(t.name) !== id ? ' ' + id : ''}${modified ? '*' : ''}${t.custom ? ' · saved' : ''} · ${t.cost}`),
-        h('div', { class: 'ed-body' }, fields, actions));
+        h('div', { class: 'ed-body' }, h('p', { class: 'derived muted' }, derivedLine(Party.resolve({ template: id }, this.templates), this.app.items)), fields, armor, actions));
     }
 
     // Grid of inputs. get(k) -> value, isChanged(k) -> bool, set(k, v).
@@ -228,6 +249,8 @@
           input = h('select', {}, ['circle', 'square'].map((s) => h('option', { value: s, selected: s === v }, s)));
         } else if (k === 'team') {
           input = h('select', {}, ['hero', 'enemy'].map((s) => h('option', { value: s, selected: s === v }, s)));
+        } else if (k === 'weapon') {
+          input = this.itemSelect((it) => it.kind === 'weapon', v);
         } else if (k === 'color') {
           input = h('input', { type: 'color', value: v });
         } else if (Party.NUM_FIELDS.includes(k)) {
@@ -241,7 +264,26 @@
           if (Party.NUM_FIELDS.includes(k)) { val = parseFloat(val); if (!Number.isFinite(val)) return; }
           set(k, val);
         });
-        grid.append(h('label', { class: isChanged(k) ? 'changed' : '' }, h('span', {}, LABELS[k] || k), input));
+        grid.append(h('label', { class: (isChanged(k) ? 'changed' : '') + (k === 'weapon' ? ' wide' : '') }, h('span', {}, LABELS[k] || k), input));
+      }
+      return grid;
+    }
+
+    // <select> of library items matching filter, with "—" for none.
+    itemSelect(filter, value) {
+      const opts = Object.entries(this.app.items).filter(([, it]) => filter(it));
+      return h('select', { class: 'item-sel' }, h('option', { value: '', selected: !value }, '—'),
+        opts.map(([id, it]) => h('option', { value: id, selected: id === value }, it.name)));
+    }
+
+    // One dropdown per armor slot.
+    armorGrid(prefix, get, isChanged, set) {
+      const grid = h('div', { class: 'ed-grid armor-grid' });
+      for (const s of Party.SLOTS) {
+        const input = this.itemSelect((it) => it.kind === 'armor' && it.slot === s, get(s));
+        input.dataset.f = prefix + ':armor.' + s;
+        input.addEventListener('change', () => set(s, input.value));
+        grid.append(h('label', { class: isChanged(s) ? 'changed' : '' }, h('span', {}, LABELS[s]), input));
       }
       return grid;
     }
@@ -285,9 +327,12 @@
       this.build();
     }
 
-    // Export: copy JSON to clipboard and download a .json file.
     async exportDef(def, id) {
-      const json = Party.exportJSON(def, id);
+      this.status(await this.exportText(Party.exportJSON(def, id, this.app.items), id));
+    }
+
+    // Download a .json file and copy the JSON; returns a status string.
+    async exportText(json, id) {
       let downloaded = false, copied = false;
       try {
         const a = h('a', { href: URL.createObjectURL(new Blob([json], { type: 'application/json' })), download: `${id}.json` });
@@ -298,7 +343,7 @@
       try {
         if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(json); copied = true; }
       } catch {}
-      this.status([downloaded && 'Downloaded', copied && 'Copied'].filter(Boolean).join(' + ') || 'Export failed');
+      return [downloaded && 'Downloaded', copied && 'Copied'].filter(Boolean).join(' + ') || 'Export failed';
     }
 
     // ---- import dialog -----------------------------------------------------
@@ -317,17 +362,14 @@
         if (a.dataset.action === 'import-cancel') dlg.hidden = true;
         if (a.dataset.action === 'import-go') {
           try {
-            const list = Party.parseImport(text.value, this.team || 'enemy');
-            if (!list.length) throw new Error('No units');
-            const T = this.app.data.templates;
-            const ids = list.map(({ id, def }) => {
-              const nid = Party.uniqueId(id || def.name, T);
-              T[nid] = Object.assign(def, { custom: true });
-              return nid;
-            });
+            const parsed = Party.parseImport(text.value, this.team || 'enemy');
+            if (!parsed.units.length && !parsed.items.length) throw new Error('Nothing to import');
+            const out = Party.applyImport(parsed, this.app.data.templates, this.app.data.items);
             this.changed();
             dlg.hidden = true;
-            if (this.team) { this.build(); this.status(`Imported ${ids.join(', ')}`); }
+            const msgText = 'Imported ' + [...out.units, ...out.items].join(', ');
+            if (this.team) { this.build(); this.status(msgText); }
+            if (this.app.itemsUI) { this.app.itemsUI.build(); this.app.itemsUI.status(msgText); }
           } catch (err) {
             msg.textContent = 'Invalid JSON: ' + err.message;
           }
