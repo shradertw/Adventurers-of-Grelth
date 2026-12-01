@@ -1,7 +1,10 @@
 // Simulation core. No DOM access, so it also runs under Node for testing.
 (function (root) {
-  const Combat = () => (typeof window !== 'undefined' ? window.G.Combat : require('./combat.js').Combat);
+  const req = (name, key) => (typeof window !== 'undefined' ? window.G[key] : require('./' + name)[key]);
+  const Combat = () => req('combat.js', 'Combat');
+  const AI = () => req('ai.js', 'AI');
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
   class Game {
     constructor(config, opts = {}) {
@@ -22,8 +25,9 @@
 
       this.stats = opts.stats || Game.emptyStats();
       this.units = [];
-      this.fx = [];       // floating text
-      this.impacts = [];  // AoE impact rings
+      this.fx = [];        // floating text
+      this.impacts = [];   // AoE impact rings
+      this.attackFx = [];  // slash / strike / thrust / shove / kick visuals
     }
 
     static emptyStats() {
@@ -37,6 +41,10 @@
         damageTaken: 0,
         attacks: 0,
         misses: 0,
+        knockdowns: 0,
+        disarms: 0,
+        stuns: 0,
+        crits: 0,
         simTime: 0,
       };
     }
@@ -51,6 +59,7 @@
       this.units = [];
       this.fx = [];
       this.impacts = [];
+      this.attackFx = [];
       if (newBattle) this.state.battle += 1;
       this.state.time = 0;
       this.state.result = '';
@@ -70,6 +79,8 @@
     }
 
     spawn(def, x, y, memberUid = '') {
+      const m = this.config.meters;
+      const fists = Combat().attacksFor(def, Combat().FISTS, this.config);
       const u = Object.assign({}, def, {
         id: this.nextUnitId++,
         memberUid,
@@ -77,10 +88,27 @@
         x, y,
         spawnX: x,
         spawnY: y,
+        facing: def.team === 'hero' ? -Math.PI / 2 : Math.PI / 2,
         alive: true,
         targetId: 0,
-        action: 'idle',     // idle | moving | attacking | dead
+        action: 'idle',     // idle | moving | backing | attacking | down | stunned | dead
+        lastAttack: '',
         cooldownLeft: 0,
+        fistAttacks: fists,
+        // meters
+        stance: def.maxStance,
+        grip: m.gripMax,
+        stun: 0,
+        down: 0,            // seconds left knocked down
+        grace: 0,           // seconds of reduced stance damage after getting up
+        stunned: 0,         // seconds left stunned
+        disarmed: 0,        // seconds left disarmed
+        slowMult: 1,        // from leg/foot hits, rest of battle
+        damageMult: 1,      // from arm hits, rest of battle
+        lastStanceHit: -99,
+        lastGripHit: -99,
+        vx: 0, vy: 0,       // knockback
+        wantsSpace: false,
         kills: 0,
         damageDealt: 0,
         hitFlash: 0,        // fx timer
@@ -116,13 +144,44 @@
       }
       if (s.phase !== 'fighting') return;
 
+      for (const u of this.units) if (u.alive) this.updateMeters(u, dt);
       for (const u of this.units) if (u.alive) this.think(u, dt);
       this.separate();
       this.checkEnd();
     }
 
+    updateMeters(u, dt) {
+      const m = this.config.meters, t = this.state.time;
+      // knockback
+      if (u.vx || u.vy) {
+        u.x += u.vx * dt; u.y += u.vy * dt;
+        const k = Math.exp(-m.pushDecay * dt);
+        u.vx *= k; u.vy *= k;
+        if (Math.hypot(u.vx, u.vy) < 0.2) u.vx = u.vy = 0;
+        this.clampToRoom(u);
+      }
+      if (u.down > 0) {
+        u.down -= dt;
+        if (u.down <= 0) { u.down = 0; u.stance = u.maxStance * m.downRecover; u.lastStanceHit = t; u.grace = m.getUpGrace; this.emit('getUp', { unit: u }); }
+      } else if (t - u.lastStanceHit > m.stanceRegenDelay) {
+        u.stance = Math.min(u.maxStance, u.stance + m.stanceRegen * dt);
+      }
+      if (u.grace > 0) u.grace = Math.max(0, u.grace - dt);
+      if (u.stunned > 0) u.stunned = Math.max(0, u.stunned - dt);
+      u.stun = Math.max(0, u.stun - m.stunDecay * dt);
+      if (u.disarmed > 0) {
+        u.disarmed -= dt;
+        if (u.disarmed <= 0) { u.disarmed = 0; u.grip = m.gripRecover; u.lastGripHit = t; this.emit('regrip', { unit: u }); }
+      } else if (t - u.lastGripHit > m.gripRegenDelay) {
+        u.grip = Math.min(m.gripMax, u.grip + m.gripRegen * dt);
+      }
+      // Low stance slows attacks
+      u.cooldownLeft = Math.max(0, u.cooldownLeft - dt * Combat().stanceFactor(u, this.config));
+    }
+
     think(u, dt) {
-      u.cooldownLeft = Math.max(0, u.cooldownLeft - dt);
+      if (u.down > 0) { u.action = 'down'; return; }
+      if (u.stunned > 0) { u.action = 'stunned'; return; }
 
       const foes = this.living(u.team === 'hero' ? 'enemy' : 'hero');
       if (!foes.length) { u.action = 'idle'; u.targetId = 0; return; }
@@ -132,47 +191,148 @@
       for (const f of foes) { const d = dist(u, f); if (d < best) { best = d; target = f; } }
       u.targetId = target.id;
 
+      // Turn toward target
+      const want = Math.atan2(target.y - u.y, target.x - u.x);
+      const diff = wrap(want - u.facing);
+      const turn = this.config.combat.turnRate * dt;
+      u.facing = wrap(u.facing + Math.max(-turn, Math.min(turn, diff)));
+
       const gap = best - u.radius - target.radius;
-      if (gap > u.attackRange) {
+      const attacks = u.disarmed ? u.fistAttacks : u.attacks;
+      const weaponAtks = attacks.filter((a) => a.kind === 'weapon');
+      const primary = weaponAtks.reduce((a, b) => (b.power > a.power ? b : a), weaponAtks[0]);
+      const speed = u.moveSpeed * u.slowMult * dt;
+
+      // Movement: hold the primary attack's range band.
+      u.wantsSpace = gap < primary.min;
+      if (gap > primary.max) {
         u.action = 'moving';
-        const stepLen = Math.min(u.moveSpeed * dt, gap - u.attackRange + 0.01);
+        const stepLen = Math.min(speed, gap - primary.max + 0.01);
         u.x += ((target.x - u.x) / best) * stepLen;
         u.y += ((target.y - u.y) / best) * stepLen;
         this.clampToRoom(u);
-        return;
+      } else if (u.wantsSpace) {
+        u.action = 'backing';
+        const stepLen = Math.min(speed * this.config.ai.backoffSpeed, primary.min - gap);
+        u.x -= ((target.x - u.x) / best) * stepLen;
+        u.y -= ((target.y - u.y) / best) * stepLen;
+        this.clampToRoom(u);
+      } else if (gap > primary.min + (primary.max - primary.min) * this.config.ai.pressTo) {
+        // In range but press closer toward the preferred spot in the band.
+        u.action = 'attacking';
+        const want = primary.min + (primary.max - primary.min) * this.config.ai.pressTo;
+        const stepLen = Math.min(speed * this.config.ai.pressSpeed, gap - want);
+        u.x += ((target.x - u.x) / best) * stepLen;
+        u.y += ((target.y - u.y) / best) * stepLen;
+        this.clampToRoom(u);
+      } else {
+        u.action = 'attacking';
       }
 
-      u.action = 'attacking';
       if (u.cooldownLeft > 0) return;
-      u.cooldownLeft = u.attackCooldown;
+      const available = attacks.filter((a) => gap >= a.min && gap <= a.max);
+      if (!available.length) return;
+      const choice = AI().choose(u, target, available, this);
+      if (choice) this.perform(u, target, choice);
+    }
+
+    perform(u, target, c) {
+      const cfg = this.config, C = Combat(), atk = c.atk, z = cfg.body.zones[c.zone];
+      u.cooldownLeft = atk.cooldown;
+      u.lastAttack = atk.name;
       this.stats.attacks += 1;
 
-      u.lunge = this.config.fx.lungeTime;
-      u.lungeDx = (target.x - u.x) / (best || 1);
-      u.lungeDy = (target.y - u.y) / (best || 1);
+      const ang = Math.atan2(target.y - u.y, target.x - u.x);
+      u.lunge = cfg.fx.lungeTime;
+      u.lungeDx = Math.cos(ang); u.lungeDy = Math.sin(ang);
+      const loc = (c.side ? c.side + c.zone[0].toUpperCase() + c.zone.slice(1) : c.zone);
 
-      // Hit roll: attack / (attack + defender's effective dodge)
-      if (this.rng() >= Combat().hitChance(u.attack, target.dodgeEff)) {
+      const behind = AI().isBehind(u, target, cfg);
+      const p = C.hitChance(C.attackValue(u, atk), C.defenseValue(target, behind, cfg) * z.hitDifficulty);
+      const hit = this.rng() < p;
+      this.attackFx.push({ type: atk.name, x: u.x, y: u.y, tx: target.x, ty: target.y, angle: ang, reach: Math.max(atk.max, 1) + u.radius, hit, color: u.color, life: cfg.fx.attackLife, maxLife: cfg.fx.attackLife });
+
+      if (!hit) {
         this.stats.misses += 1;
         this.addText(target, 'miss', '#aaa');
-        this.emit('miss', { attacker: u, target });
+        this.emit('miss', { attacker: u, target, atk, loc });
         return;
       }
-      const raw = Combat().rollDamage(u, this.rng);
 
-      if (u.aoeRadius > 0) {
-        // Splash: every living foe touching the circle around the impact point.
-        // Each target's own armor reduces the same roll.
-        const p = { x: target.x, y: target.y };
-        this.impacts.push({ x: p.x, y: p.y, r: u.aoeRadius, color: u.color, life: this.config.fx.impactLife, maxLife: this.config.fx.impactLife });
-        const hit = foes.filter((f) => f.alive && dist(f, p) <= u.aoeRadius + f.radius);
-        for (const f of hit) this.applyDamage(u, f, Combat().reduce(raw, f, this.config), raw);
-      } else {
-        this.applyDamage(u, target, Combat().reduce(raw, target, this.config), raw);
+      let raw = C.rollRaw(u, atk, c.zone, cfg, this.rng);
+      const crit = c.zone === 'torso' && behind && raw > 0;
+      if (crit) { raw = Math.round(raw * z.critBehind); this.stats.crits += 1; }
+      this.applyHit(u, target, atk, c.zone, c.side, loc, raw, crit);
+
+      // Splash (AoE weapons): others near the impact take a torso hit from the same roll.
+      if (atk.kind === 'weapon' && u.aoeRadius > 0 && !u.disarmed) {
+        const pt = { x: target.x, y: target.y };
+        this.impacts.push({ x: pt.x, y: pt.y, r: u.aoeRadius, color: u.color, life: cfg.fx.impactLife, maxLife: cfg.fx.impactLife });
+        for (const f of this.living(target.team)) {
+          if (f !== target && dist(f, pt) <= u.aoeRadius + f.radius) this.applyHit(u, f, atk, 'torso', '', 'torso', raw, false, true);
+        }
       }
     }
 
-    applyDamage(attacker, target, dmg, raw = dmg) {
+    // Damage + zone effects from one landed hit.
+    applyHit(u, target, atk, zone, side, loc, raw, crit, splash = false) {
+      const cfg = this.config, C = Combat(), m = cfg.meters, z = cfg.body.zones[zone], t = this.state.time;
+      let dmg = C.reduce(raw, target, zone, atk.dtype, cfg);
+      if (target.down && dmg > 0) dmg = Math.round(dmg * cfg.combat.downedDamage);
+      const offK = side && side !== cfg.body.weaponSide ? cfg.body.offHand : 1;
+      const fx = [];
+
+      // Stance (all hits)
+      const stanceDmg = AI().stanceDamage(u, atk, zone, raw, cfg, target);
+      if (stanceDmg > 0 && !target.down) {
+        target.stance = Math.max(0, target.stance - stanceDmg);
+        target.lastStanceHit = t;
+        if (target.stance <= 0) {
+          target.down = m.downTime;
+          target.stance = 0;
+          this.stats.knockdowns += 1;
+          fx.push('down');
+        }
+      }
+      // Grip (hands/arms)
+      if (z.grip && !target.disarmed) {
+        target.grip = Math.max(0, target.grip - AI().gripLoss(raw, zone, offK, cfg));
+        target.lastGripHit = t;
+        if (target.grip <= m.disarmAt) {
+          target.disarmed = m.disarmTime;
+          target.cooldownLeft = Math.max(target.cooldownLeft, 0.3);
+          this.stats.disarms += 1;
+          fx.push('disarm');
+        }
+      }
+      // Rest-of-battle injuries
+      if (z.slow) target.slowMult = Math.max(cfg.body.minSpeedMult, +(target.slowMult - z.slow).toFixed(3));
+      if (z.weaken) target.damageMult = Math.max(cfg.body.minDamageMult, +(target.damageMult - z.weaken * offK).toFixed(3));
+      // Stun (head)
+      if (zone === 'head' && dmg > 0) {
+        target.stun += dmg * m.stunPerDamage * (atk.stun || 1);
+        if (target.stun >= m.stunThreshold) {
+          target.stunned = m.stunTime;
+          target.stun = 0;
+          this.stats.stuns += 1;
+          fx.push('stun');
+        }
+      }
+      // Shove: push away from attacker
+      if (atk.kind === 'shove') {
+        const d = dist(u, target) || 1;
+        const k = cfg.bodyAttacks.shove.push * (cfg.combat.baseSize / target.radius) * Math.sqrt(Math.max(1, u.strength) / 5);
+        target.vx += ((target.x - u.x) / d) * k;
+        target.vy += ((target.y - u.y) / d) * k;
+      }
+
+      this.emit('hit', { attacker: u, target, damage: dmg, raw, atk, loc, crit, splash, effects: fx });
+      if (dmg > 0) this.applyDamage(u, target, dmg);
+      else { target.hitFlash = cfg.fx.hitFlashTime; this.addText(target, atk.name, '#ddd'); }
+      for (const e of fx) this.emit(e, { unit: target, by: u });
+    }
+
+    applyDamage(attacker, target, dmg) {
       if (!target.alive) return;
       const dealt = Math.min(dmg, target.hp);
       target.hp -= dealt;
@@ -183,7 +343,6 @@
         attacker.damageDealt += dealt;
         if (attacker.team === 'hero') this.stats.damageDealt += dealt;
         else this.stats.damageTaken += dealt;
-        this.emit('hit', { attacker, target, damage: dmg, raw });
       }
 
       if (target.hp <= 0) {
@@ -191,6 +350,7 @@
         target.alive = false;
         target.action = 'dead';
         target.targetId = 0;
+        target.down = 0; target.stunned = 0; target.vx = target.vy = 0;
         if (attacker) attacker.kills += 1;
         if (target.team === 'enemy') this.stats.enemiesKilled += 1;
         else this.stats.heroDeaths += 1;
@@ -199,7 +359,7 @@
       }
     }
 
-    // Victory: whole enemy party dead. Defeat: whole hero party dead.
+    // Victory: whole enemy party dead. Defeat: whole hero party knocked out.
     checkEnd() {
       const s = this.state;
       if (s.phase === 'ended' || s.phase === 'idle') return;
@@ -253,6 +413,8 @@
       this.fx = this.fx.filter((f) => f.life > 0);
       for (const i of this.impacts) i.life -= dt;
       this.impacts = this.impacts.filter((i) => i.life > 0);
+      for (const a of this.attackFx) a.life -= dt;
+      this.attackFx = this.attackFx.filter((a) => a.life > 0);
     }
   }
 

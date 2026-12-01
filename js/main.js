@@ -14,19 +14,29 @@
     try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; }
   }
 
-  // Saved data merged over defaults. Base templates missing from a save are added back.
+  const DATA_VERSION = 3;
+
+  // Saved data merged over defaults. Saves (v3+) store only fields changed from
+  // the base templates/items, so base updates reach existing saves. Older saves
+  // stored full copies; those are compared against the old base (G.LEGACY_BASE)
+  // to keep only the fields the user actually edited.
   function loadData(saved) {
     const cfg = G.CONFIG, d = saved.data || {};
+    const legacy = (d.version || 0) < DATA_VERSION ? (G.LEGACY_BASE || { unitTemplates: {}, itemTemplates: {} }) : null;
+    const delta = (oldBase, entry) => (legacy ? Party.diff(oldBase || {}, entry) : entry);
+
     const templates = Party.clone(cfg.unitTemplates);
     for (const [id, t] of Object.entries(d.templates || {})) {
-      // Older saves: drop pre-gear fields; gear comes from the base template or the team's default unit.
       const base = cfg.unitTemplates[id];
-      const gearFrom = base || (t.team === 'hero' ? cfg.unitTemplates.adventurer : cfg.unitTemplates.grunt);
-      templates[id] = Party.migrate(Object.assign(Party.clone(base || {}), Party.clone(t)), gearFrom);
+      if (base) templates[id] = Party.migrate(Party.merge(base, delta(legacy && legacy.unitTemplates[id], t)), base);
+      else templates[id] = Party.migrate(Party.clone(t), t.team === 'hero' ? cfg.unitTemplates.adventurer : cfg.unitTemplates.grunt);
     }
 
     const items = Party.clone(cfg.itemTemplates);
-    for (const [id, it] of Object.entries(d.items || {})) items[id] = Object.assign(items[id] || {}, it);
+    for (const [id, it] of Object.entries(d.items || {})) {
+      const base = cfg.itemTemplates[id];
+      items[id] = base ? Party.merge(base, delta(legacy && legacy.itemTemplates[id], it)) : Party.clone(it);
+    }
 
     const heroParty = d.heroParty || {
       name: cfg.defaults.heroParty.name,
@@ -39,6 +49,22 @@
 
     const location = d.location || Party.clone(cfg.defaults.location);
     return { templates, items, heroParty, location };
+  }
+
+  // Base entries saved as diffs; custom entries in full.
+  function serializeData(data) {
+    const cfg = G.CONFIG, out = { version: DATA_VERSION, templates: {}, items: {}, heroParty: data.heroParty, location: data.location };
+    for (const [id, t] of Object.entries(data.templates)) {
+      const base = cfg.unitTemplates[id];
+      const v = base ? Party.diff(base, t) : t;
+      if (!base || Object.keys(v).length) out.templates[id] = v;
+    }
+    for (const [id, it] of Object.entries(data.items)) {
+      const base = cfg.itemTemplates[id];
+      const v = base ? Party.diff(base, it) : it;
+      if (!base || Object.keys(v).length) out.items[id] = v;
+    }
+    return out;
   }
 
   const saved = load();
@@ -73,7 +99,7 @@
 
     save() {
       try {
-        localStorage.setItem(SAVE_KEY, JSON.stringify({ settings: app.settings, stats: game.stats, data: app.data }));
+        localStorage.setItem(SAVE_KEY, JSON.stringify({ settings: app.settings, stats: game.stats, data: serializeData(app.data) }));
       } catch {}
     },
 
@@ -124,12 +150,27 @@
 
   // ---- log + stats hooks --------------------------------------------------
   const log = (text, cls) => app.ui.addLog({ battle: game.state.battle, time: game.state.time, text, cls });
+  const VERB = { slash: 'slashes', thrust: 'thrusts at', strike: 'strikes', shove: 'shoves', kick: 'kicks' };
+  const where = (d) => (d.atk.kind === 'shove' ? d.target.name : `${d.target.name}'s ${(G.Combat.location(d.loc) || { label: d.loc }).label}`);
   game.on((type, d) => {
     switch (type) {
       case 'battleStart': log(`${app.data.location.name}: ${app.encounter.name}`, 'start'); break;
-      case 'hit': log(`${d.attacker.name} hits ${d.target.name} for ${d.damage}` + (d.raw !== d.damage ? ` (${d.raw}−${d.raw - d.damage})` : '')); break;
-      case 'miss': log(`${d.attacker.name} misses ${d.target.name}`); break;
-      case 'death': log(`${d.unit.name} dies`); break;
+      case 'hit': {
+        const blocked = d.raw - d.damage;
+        let t = `${d.attacker.name} ${VERB[d.atk.name] || d.atk.name} ${where(d)}`;
+        if (d.damage > 0) t += ` for ${d.damage}` + (blocked > 0 ? ` (${d.raw}−${blocked})` : '');
+        if (d.crit) t += ' · crit';
+        if (d.splash) t += ' · splash';
+        log(t, d.crit ? 'crit' : '');
+        break;
+      }
+      case 'miss': log(`${d.attacker.name} ${VERB[d.atk.name] || d.atk.name} ${where(d)} · miss`, 'miss'); break;
+      case 'down': log(`${d.unit.name} is down`, 'status'); break;
+      case 'getUp': log(`${d.unit.name} gets up`); break;
+      case 'disarm': log(`${d.unit.name} is disarmed`, 'status'); break;
+      case 'regrip': log(`${d.unit.name} regrips`); break;
+      case 'stun': log(`${d.unit.name} is stunned`, 'status'); break;
+      case 'death': log(d.unit.team === 'hero' ? `${d.unit.name} is knocked out` : `${d.unit.name} dies`, d.unit.team === 'hero' ? 'defeat' : ''); break;
       case 'empty': if (!app.edit.on) log(!d.heroes ? 'Party empty' : 'No enemies', 'defeat'); break;
       case 'battleEnd':
         log(d.result === 'victory' ? 'Victory' : 'Defeat', d.result);

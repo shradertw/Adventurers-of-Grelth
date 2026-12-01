@@ -192,6 +192,9 @@ input[type="text"] { width: 120px; }
 .log-list .victory { color: var(--good); font-weight: 600; }
 .log-list .defeat { color: var(--bad); font-weight: 600; }
 .log-list .start { color: var(--accent); }
+.log-list .miss { color: var(--muted); }
+.log-list .crit { color: #ffb347; font-weight: 600; }
+.log-list .status { color: #e0c040; }
 
 /* debug */
 .dbg-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
@@ -288,3 +291,8 @@ details.sub > .kv { margin-bottom: 6px; font-size: 13px; }
 .armor-grid { margin-top: 8px; padding-top: 8px; border-top: 1px solid #ffffff10; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .ed-grid select.item-sel { width: 150px; }
 .ed-grid label.wide { grid-column: 1 / -1; }
+
+.coverage { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: 13px; padding-top: 4px; }
+.coverage .check input { width: 15px; height: 15px; }
+details.sub.tend { margin-top: 8px; }
+.ed-grid label.tilted > span { color: var(--accent); }

@@ -10,6 +10,8 @@
     // Base unit templates. Edited/saved/imported copies live in the save data;
     // these are the defaults (and what "Reset" restores).
     // cost: power cost. weapon: item id. armor: item id per slot ('' = none).
+    // tendencies: personality weights (1 = neutral) on target zones and attacks;
+    //   each unit rolls +/- ai.tendencyVariation around these.
     // sprite: path to an image file; leave empty to draw the shape instead.
     unitTemplates: {
       adventurer: {
@@ -17,47 +19,125 @@
         maxHp: 100, strength: 5, dexterity: 6, dodge: 8, moveSpeed: 18, radius: 4,
         shape: 'circle', color: '#4fa3ff', sprite: '',
         weapon: 'short-sword',
-        armor: { head: 'leather-cap', torso: 'leather-torso', hands: 'leather-gloves', legs: 'leather-pants', feet: 'leather-boots' },
+        armor: { head: 'leather-cap', torso: 'leather-torso', arms: '', hands: 'leather-gloves', legs: 'leather-pants', feet: 'leather-boots' },
+        tendencies: { head: 1, torso: 1, arms: 1, hands: 1, legs: 1, feet: 1, slash: 1, thrust: 1, strike: 1, shove: 1, kick: 1 },
       },
       imp: {
         name: 'Imp', team: 'enemy', cost: 1,
-        maxHp: 32, strength: 1, dexterity: 9, dodge: 14, moveSpeed: 26, radius: 2.5,
+        maxHp: 18, strength: 1, dexterity: 7, dodge: 14, moveSpeed: 26, radius: 2.5,
         shape: 'square', color: '#c86be0', sprite: '',
         weapon: 'claws',
-        armor: { head: '', torso: '', hands: '', legs: '', feet: '' },
+        armor: { head: '', torso: '', arms: '', hands: '', legs: '', feet: '' },
+        tendencies: { head: 0.6, torso: 0.9, arms: 1.1, hands: 1.3, legs: 1.3, feet: 1, slash: 1, thrust: 1, strike: 1, shove: 0.4, kick: 0.6 },
       },
       grunt: {
         name: 'Grunt', team: 'enemy', cost: 3,
-        maxHp: 100, strength: 7, dexterity: 6, dodge: 7, moveSpeed: 14, radius: 4,
+        maxHp: 115, strength: 7, dexterity: 6, dodge: 7, moveSpeed: 14, radius: 4,
         shape: 'square', color: '#e05555', sprite: '',
         weapon: 'hand-axe',
-        armor: { head: '', torso: 'leather-torso', hands: '', legs: 'leather-pants', feet: 'leather-boots' },
+        armor: { head: '', torso: 'leather-torso', arms: '', hands: '', legs: 'leather-pants', feet: 'leather-boots' },
+        tendencies: { head: 1.1, torso: 1.2, arms: 1, hands: 0.8, legs: 1, feet: 0.9, slash: 1, thrust: 1, strike: 1, shove: 1, kick: 1 },
       },
       ogre: {
         name: 'Ogre', team: 'enemy', cost: 4,
-        maxHp: 170, strength: 13, dexterity: 2, dodge: 2, moveSpeed: 8, radius: 6,
+        maxHp: 150, strength: 13, dexterity: 2, dodge: 2, moveSpeed: 8, radius: 6,
         shape: 'square', color: '#7a9a3a', sprite: '',
         weapon: 'log',
-        armor: { head: '', torso: 'cloth-shirt', hands: '', legs: 'cloth-pants', feet: '' },
+        armor: { head: '', torso: 'cloth-shirt', arms: '', hands: '', legs: 'cloth-pants', feet: '' },
+        tendencies: { head: 1.3, torso: 1.1, arms: 0.8, hands: 0.5, legs: 0.9, feet: 0.5, slash: 1, thrust: 1, strike: 1, shove: 1.5, kick: 0.8 },
       },
     },
 
     // Base item templates (weapons + armor). Same edit/save/import/export rules as units.
-    // Weapon damage = wielder strength + damageBase + diceCount d diceSides.
-    // Armor: drFlat is subtracted per hit, drPct reduces the rest, hindrance lowers dodge.
+    // Weapon: damage = wielder strength + damageBase + diceCount d diceSides.
+    //   type = archetype (see archetypes). deflect adds to the wielder's defense (parry).
+    // Armor: protects only the zones in coverage. drFlat is subtracted per hit;
+    //   drPct + resist[damage type] reduces the rest; hindrance lowers dodge everywhere.
     itemTemplates: {
-      'short-sword': { kind: 'weapon', name: 'Short Sword', type: 'sword', damageBase: 3, diceCount: 1, diceSides: 7, attackValue: 4, weight: 2, reach: 2.5, aoeRadius: 0 },
-      claws: { kind: 'weapon', name: 'Claws', type: 'unarmed', damageBase: 0, diceCount: 1, diceSides: 3, attackValue: 5, weight: 0, reach: 1.5, aoeRadius: 0 },
-      'hand-axe': { kind: 'weapon', name: 'Hand Axe', type: 'axe', damageBase: 2, diceCount: 1, diceSides: 6, attackValue: 3, weight: 3, reach: 2.5, aoeRadius: 0 },
-      log: { kind: 'weapon', name: 'Log', type: 'club', damageBase: 4, diceCount: 1, diceSides: 8, attackValue: 4, weight: 8, reach: 3.5, aoeRadius: 6 },
+      'short-sword': { kind: 'weapon', name: 'Short Sword', type: 'sword', damageBase: 3, diceCount: 1, diceSides: 7, attackValue: 4, deflect: 4, weight: 2, reach: 2.5, aoeRadius: 0 },
+      claws: { kind: 'weapon', name: 'Claws', type: 'claws', damageBase: 0, diceCount: 1, diceSides: 3, attackValue: 4, deflect: 1, weight: 0, reach: 1.5, aoeRadius: 0 },
+      'hand-axe': { kind: 'weapon', name: 'Hand Axe', type: 'axe', damageBase: 2, diceCount: 1, diceSides: 6, attackValue: 3, deflect: 2, weight: 3, reach: 2.5, aoeRadius: 0 },
+      log: { kind: 'weapon', name: 'Log', type: 'club', damageBase: 4, diceCount: 1, diceSides: 8, attackValue: 4, deflect: 1, weight: 8, reach: 3.5, aoeRadius: 6 },
+      spear: { kind: 'weapon', name: 'Spear', type: 'spear', damageBase: 2, diceCount: 1, diceSides: 8, attackValue: 4, deflect: 3, weight: 3, reach: 4.5, aoeRadius: 0 },
 
-      'leather-cap': { kind: 'armor', name: 'Leather Cap', slot: 'head', material: 'leather', drFlat: 0, drPct: 0.03, hindrance: 0.4 },
-      'leather-torso': { kind: 'armor', name: 'Leather Torso', slot: 'torso', material: 'leather', drFlat: 1, drPct: 0.04, hindrance: 1 },
-      'leather-gloves': { kind: 'armor', name: 'Leather Gloves', slot: 'hands', material: 'leather', drFlat: 0, drPct: 0.02, hindrance: 0.3 },
-      'leather-pants': { kind: 'armor', name: 'Leather Pants', slot: 'legs', material: 'leather', drFlat: 1, drPct: 0.03, hindrance: 0.8 },
-      'leather-boots': { kind: 'armor', name: 'Leather Boots', slot: 'feet', material: 'leather', drFlat: 0, drPct: 0.02, hindrance: 0.4 },
-      'cloth-shirt': { kind: 'armor', name: 'Cloth Shirt', slot: 'torso', material: 'cloth', drFlat: 0, drPct: 0.02, hindrance: 0.2 },
-      'cloth-pants': { kind: 'armor', name: 'Cloth Pants', slot: 'legs', material: 'cloth', drFlat: 0, drPct: 0.01, hindrance: 0.1 },
+      'leather-cap': { kind: 'armor', name: 'Leather Cap', slot: 'head', material: 'leather', coverage: ['head'], drFlat: 1, drPct: 0.1, resist: { sharp: 0.05, pierce: -0.05, blunt: 0 }, hindrance: 0.4 },
+      'leather-torso': { kind: 'armor', name: 'Leather Torso', slot: 'torso', material: 'leather', coverage: ['torso', 'upperArm'], drFlat: 2, drPct: 0.15, resist: { sharp: 0.05, pierce: -0.05, blunt: 0 }, hindrance: 1 },
+      'leather-gloves': { kind: 'armor', name: 'Leather Gloves', slot: 'hands', material: 'leather', coverage: ['hand'], drFlat: 1, drPct: 0.1, resist: { sharp: 0.05, pierce: -0.05, blunt: 0 }, hindrance: 0.3 },
+      'leather-pants': { kind: 'armor', name: 'Leather Pants', slot: 'legs', material: 'leather', coverage: ['thigh', 'shin'], drFlat: 2, drPct: 0.12, resist: { sharp: 0.05, pierce: -0.05, blunt: 0 }, hindrance: 0.8 },
+      'leather-boots': { kind: 'armor', name: 'Leather Boots', slot: 'feet', material: 'leather', coverage: ['foot'], drFlat: 1, drPct: 0.15, resist: { sharp: 0.05, pierce: -0.05, blunt: 0 }, hindrance: 0.4 },
+      'leather-bracers': { kind: 'armor', name: 'Leather Bracers', slot: 'arms', material: 'leather', coverage: ['forearm'], drFlat: 1, drPct: 0.12, resist: { sharp: 0.05, pierce: -0.05, blunt: 0 }, hindrance: 0.3 },
+      'cloth-shirt': { kind: 'armor', name: 'Cloth Shirt', slot: 'torso', material: 'cloth', coverage: ['torso', 'upperArm'], drFlat: 0, drPct: 0.05, resist: { sharp: 0, pierce: 0, blunt: 0.03 }, hindrance: 0.2 },
+      'cloth-pants': { kind: 'armor', name: 'Cloth Pants', slot: 'legs', material: 'cloth', coverage: ['thigh', 'shin'], drFlat: 0, drPct: 0.04, resist: { sharp: 0, pierce: 0, blunt: 0.03 }, hindrance: 0.1 },
+    },
+
+    // Body zones (each arm/leg zone exists left + right = 14 locations).
+    // hitDifficulty multiplies the defender's defense; damage multiplies HP damage;
+    // stance multiplies stance damage. grip/slow/weaken are per-hit effects
+    // (off-hand side gets body.offHand of grip/weaken).
+    body: {
+      zones: {
+        head: { group: 'head', paired: false, hitDifficulty: 2.0, damage: 1.5, stance: 1.0, stun: 1.0 },
+        torso: { group: 'torso', paired: false, hitDifficulty: 0.8, damage: 1.0, stance: 1.0, critBehind: 2.0 },
+        upperArm: { group: 'arms', paired: true, hitDifficulty: 1.3, damage: 0.6, stance: 0.5, grip: 4, weaken: 0.04 },
+        forearm: { group: 'arms', paired: true, hitDifficulty: 1.3, damage: 0.6, stance: 0.5, grip: 8, weaken: 0.05 },
+        hand: { group: 'hands', paired: true, hitDifficulty: 2.0, damage: 0.4, stance: 0.3, grip: 30 },
+        thigh: { group: 'legs', paired: true, hitDifficulty: 1.0, damage: 0.7, stance: 1.4, slow: 0.03 },
+        shin: { group: 'legs', paired: true, hitDifficulty: 1.0, damage: 0.7, stance: 1.6, slow: 0.04 },
+        foot: { group: 'feet', paired: true, hitDifficulty: 1.5, damage: 0.5, stance: 2.5, slow: 0.06 },
+      },
+      weaponSide: 'right',
+      offHand: 0.4,
+      behindAngle: 120,     // degrees from the defender's facing that count as "behind"
+      minSpeedMult: 0.4,    // floor for leg/foot slows
+      minDamageMult: 0.5,   // floor for arm weakening
+    },
+
+    // Attacks per weapon archetype. power: x weapon damage. av: + attack.
+    // range: [min, max] x weapon range. speed: x attack cooldown. stance: x stance damage.
+    // stun: x stun on head hits. dtype: sharp | pierce | blunt.
+    archetypes: {
+      sword: {
+        slash: { dtype: 'sharp', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 0.6, stun: 1 },
+        thrust: { dtype: 'pierce', power: 0.9, av: 1, range: [0.3, 1.1], speed: 0.9, stance: 0.7, stun: 1 },
+        strike: { dtype: 'blunt', power: 0.35, av: 1, range: [0, 0.5], speed: 0.8, stance: 1.2, stun: 2.5 },
+      },
+      spear: {
+        thrust: { dtype: 'pierce', power: 1.0, av: 1, range: [0.55, 1.0], speed: 1.0, stance: 0.8, stun: 1 },
+        strike: { dtype: 'blunt', power: 0.5, av: 0, range: [0, 0.55], speed: 0.9, stance: 1.2, stun: 2 },
+      },
+      axe: {
+        slash: { dtype: 'sharp', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 0.7, stun: 1 },
+        strike: { dtype: 'blunt', power: 0.4, av: 0, range: [0, 0.5], speed: 0.9, stance: 1.2, stun: 2 },
+      },
+      club: {
+        strike: { dtype: 'blunt', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 1.3, stun: 2 },
+        thrust: { dtype: 'blunt', power: 0.5, av: 0, range: [0.3, 1], speed: 0.9, stance: 1.0, stun: 1 },
+      },
+      mace: {
+        strike: { dtype: 'blunt', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 1.2, stun: 2.5 },
+      },
+      dagger: {
+        thrust: { dtype: 'pierce', power: 1.0, av: 1, range: [0, 1], speed: 0.9, stance: 0.5, stun: 1 },
+        slash: { dtype: 'sharp', power: 0.7, av: 0, range: [0, 1], speed: 0.9, stance: 0.4, stun: 1 },
+      },
+      staff: {
+        strike: { dtype: 'blunt', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 1.3, stun: 2 },
+        thrust: { dtype: 'blunt', power: 0.6, av: 1, range: [0.3, 1], speed: 0.9, stance: 1.1, stun: 1 },
+      },
+      claws: {
+        slash: { dtype: 'sharp', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 0.5, stun: 1 },
+      },
+      unarmed: {
+        strike: { dtype: 'blunt', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 1.0, stun: 1.5 },
+      },
+    },
+
+    // Attacks every unit has. Range is x body reach (bodyReach * size / baseSize).
+    // shove: no HP damage, pushes back. kick: legs/feet only.
+    bodyAttacks: {
+      bodyReach: 1.5,
+      shove: { dtype: 'blunt', av: 2, range: [0, 1.2], speed: 1.2, stance: 1.0, stanceBase: 8, stanceStr: 1.5, push: 9, zones: ['torso'] },
+      kick: { dtype: 'blunt', av: 0, range: [0, 1.3], speed: 1.1, stance: 2.0, damageStr: 0.5, diceSides: 3, zones: ['thigh', 'shin', 'foot'] },
     },
 
     // Combat formulas (see js/combat.js).
@@ -68,7 +148,39 @@
       dexWeight: 0.5,
       minCooldown: 0.3,
       maxDrPct: 0.75,       // cap on percent damage reduction
+      minDrPct: -0.5,       // floor (resist can make armor worse than nothing)
       minDamage: 1,         // a hit always deals at least this much
+      downedDamage: 2.0,    // damage multiplier vs a downed unit
+      downedDefense: 0.2,   // defense multiplier while downed
+      turnRate: 7,          // radians per second
+    },
+
+    // Stance / grip / stun meters.
+    meters: {
+      stanceBase: 40, stanceStr: 4,   // max stance = base + str * stanceStr
+      stanceDamage: 1.2,              // stance damage per point of raw damage, x zone/attack multipliers,
+                                      // x (attacker size / defender size) ^ stanceSizePow
+      stanceSizePow: 2,
+      stanceRegenDelay: 2, stanceRegen: 10,
+      stanceLow: 0.5,                 // below this fraction, dodge + attack speed drop
+      stanceLowFloor: 0.6,            // multiplier at 0 stance
+      maxStanceHit: 0.6,              // one hit removes at most this fraction of max stance
+      downTime: 2.0, downRecover: 0.6,
+      getUpGrace: 1.5, graceStance: 0.5, // after getting up: x stance damage for this long
+      gripRef: 12,                    // grip loss = zone.grip * (pre-zone raw damage / gripRef)
+      gripMax: 100, gripRegenDelay: 2, gripRegen: 6, disarmAt: 20, disarmTime: 3, gripRecover: 60,
+      stunPerDamage: 1.5, stunThreshold: 30, stunDecay: 10, stunTime: 1.2,
+      pushDecay: 6,                   // knockback velocity decay per second
+    },
+
+    // Attack choice. score = hit chance * value * tendencies; pick by softmax.
+    ai: {
+      temperature: 0.35,      // higher = more random choices
+      tendencyVariation: 0.25,
+      value: { damage: 1, grip: 0.25, stance: 0.35, stun: 0.4, slow: 40, weaken: 40, space: 12 },
+      backoffSpeed: 0.75,      // x move speed when stepping back to preferred range
+      pressTo: 0.6,           // preferred spot in the primary attack's range band (0 = min, 1 = max)
+      pressSpeed: 0.5,        // x move speed when pressing in while in range
     },
 
     // Defaults for a fresh save.
@@ -100,6 +212,7 @@
       lungeTime: 0.15,
       lungeDistance: 1.5,
       impactLife: 0.35,
+      attackLife: 0.25,
     },
 
     log: {

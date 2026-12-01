@@ -5,14 +5,14 @@
   const LABELS = {
     name: 'Name', color: 'Color', shape: 'Shape', sprite: 'Sprite', team: 'Team', cost: 'Cost',
     maxHp: 'HP', strength: 'Str', dexterity: 'Dex', dodge: 'Dodge', moveSpeed: 'Speed', radius: 'Size',
-    weapon: 'Weapon', head: 'Head', torso: 'Torso', hands: 'Hands', legs: 'Legs', feet: 'Feet',
+    weapon: 'Weapon', head: 'Head', torso: 'Torso', arms: 'Arms', hands: 'Hands', legs: 'Legs', feet: 'Feet',
   };
   const pct = (v) => Math.round(v * 100) + '%';
 
   // One-line combat summary for a resolved unit definition.
   function derivedLine(def, items) {
     const d = Combat.derive(def, items, G.CONFIG);
-    return `${d.weaponData.name} ${d.damageMin}–${d.damageMax} · ${+d.attackCooldown.toFixed(2)}s · Atk ${d.attack} · Dodge ${d.dodgeEff} · DR ${d.drFlat}/${pct(d.drPct)}`;
+    return `${d.weaponData.name} ${d.damageMin}–${d.damageMax} · ${+d.attackCooldown.toFixed(2)}s · Atk ${d.attack} · Def ${+(d.dodgeEff + d.deflect).toFixed(1)} · Stance ${d.maxStance}`;
   }
   const MEMBER_FIELDS = Party.FIELDS.filter((f) => f !== 'team');
   const TEMPLATE_FIELDS = Party.FIELDS;
@@ -203,7 +203,13 @@
 
       return this.details('m:' + m.uid,
         this.summary(def, `${def.name !== tplName ? ' ' + tplName : ''}${nChanged ? '*' : ''} · ${def.cost}`),
-        h('div', { class: 'ed-body' }, h('p', { class: 'derived muted' }, derivedLine(def, this.app.items)), fields, armor, actions));
+        h('div', { class: 'ed-body' }, h('p', { class: 'derived muted' }, derivedLine(def, this.app.items)), fields, armor,
+          this.tendencyGrid('m:' + m.uid, def.tendencies, (k, v) => {
+            m.tendencies = Object.assign({}, def.tendencies, { [k]: v });
+            this.changed();
+            this.rebuild();
+          }),
+          actions));
     }
 
     buildAdd() {
@@ -236,7 +242,13 @@
       );
       return this.details('t:' + id,
         this.summary(t, `${Party.slug(t.name) !== id ? ' ' + id : ''}${modified ? '*' : ''}${t.custom ? ' · saved' : ''} · ${t.cost}`),
-        h('div', { class: 'ed-body' }, h('p', { class: 'derived muted' }, derivedLine(Party.resolve({ template: id }, this.templates), this.app.items)), fields, armor, actions));
+        h('div', { class: 'ed-body' }, h('p', { class: 'derived muted' }, derivedLine(Party.resolve({ template: id }, this.templates), this.app.items)), fields, armor,
+          this.tendencyGrid('t:' + id, Object.assign(Party.neutralTendencies(), t.tendencies), (k, v) => {
+            t.tendencies = Object.assign(Party.neutralTendencies(), t.tendencies, { [k]: v });
+            this.changed();
+            this.rebuild();
+          }),
+          actions));
     }
 
     // Grid of inputs. get(k) -> value, isChanged(k) -> bool, set(k, v).
@@ -286,6 +298,22 @@
         grid.append(h('label', { class: isChanged(s) ? 'changed' : '' }, h('span', {}, LABELS[s]), input));
       }
       return grid;
+    }
+
+    // Personality weights (1 = neutral), collapsed by default.
+    tendencyGrid(prefix, values, set) {
+      const grid = h('div', { class: 'ed-grid' });
+      for (const k of Party.TENDENCY_KEYS) {
+        const input = h('input', { type: 'number', step: 0.05, min: 0, value: values[k] });
+        input.dataset.f = prefix + ':tend.' + k;
+        input.addEventListener('change', () => { const v = parseFloat(input.value); if (Number.isFinite(v) && v >= 0) set(k, v); });
+        grid.append(h('label', { class: values[k] !== 1 ? 'tilted' : '' }, h('span', {}, k[0].toUpperCase() + k.slice(1)), input));
+      }
+      const d = h('details', { class: 'sub tend' }, h('summary', {}, 'Tendencies'), grid);
+      const key = prefix + ':tend';
+      d.open = this.open_.has(key);
+      d.addEventListener('toggle', (e) => { e.stopPropagation(); d.open ? this.open_.add(key) : this.open_.delete(key); });
+      return d;
     }
 
     // ---- actions -----------------------------------------------------------
