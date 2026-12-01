@@ -1,6 +1,5 @@
 // Simulation core. No DOM access, so it also runs under Node for testing.
 (function (root) {
-  const clone = (o) => JSON.parse(JSON.stringify(o));
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
   class Game {
@@ -22,7 +21,8 @@
 
       this.stats = opts.stats || Game.emptyStats();
       this.units = [];
-      this.fx = [];
+      this.fx = [];       // floating text
+      this.impacts = [];  // AoE impact rings
     }
 
     static emptyStats() {
@@ -44,31 +44,38 @@
     emit(type, data = {}) { for (const fn of this.listeners) fn(type, data, this); }
 
     // ---- battle lifecycle ------------------------------------------------
-    reset() {
-      const c = this.config;
+    // spawns: [{ def, x, y, memberUid }]. newBattle=false re-places the same
+    // battle (used by Edit Mode) without counting a new battle.
+    reset(spawns, newBattle = true) {
       this.units = [];
       this.fx = [];
-      this.state.battle += 1;
+      this.impacts = [];
+      if (newBattle) this.state.battle += 1;
       this.state.time = 0;
-      this.state.phase = 'starting';
       this.state.result = '';
       this.state.endedAt = 0;
 
-      c.party.forEach((type, i) => this.spawn(type, c.spawns.hero[i % c.spawns.hero.length]));
-      c.enemies.forEach((type, i) => this.spawn(type, c.spawns.enemy[i % c.spawns.enemy.length]));
+      for (const s of spawns) this.spawn(s.def, s.x, s.y, s.memberUid);
 
-      this.emit('battleStart', { battle: this.state.battle });
+      const heroes = this.units.some((u) => u.team === 'hero');
+      const enemies = this.units.some((u) => u.team === 'enemy');
+      if (!heroes || !enemies) {
+        this.state.phase = 'idle';
+        this.emit('empty', { heroes, enemies });
+        return;
+      }
+      this.state.phase = 'starting';
+      if (newBattle) this.emit('battleStart', { battle: this.state.battle });
     }
 
-    spawn(typeKey, point) {
-      const def = this.config.unitTypes[typeKey];
-      if (!def) { this.emit('error', { message: `Unknown unit type: ${typeKey}` }); return null; }
-      const u = Object.assign(clone(def), {
+    spawn(def, x, y, memberUid = '') {
+      const u = Object.assign({}, def, {
         id: this.nextUnitId++,
-        type: typeKey,
+        memberUid,
         hp: def.maxHp,
-        x: point.x,
-        y: point.y,
+        x, y,
+        spawnX: x,
+        spawnY: y,
         alive: true,
         targetId: 0,
         action: 'idle',     // idle | moving | attacking | dead
@@ -80,19 +87,9 @@
         lungeDx: 0,
         lungeDy: 0,
       });
+      this.clampToRoom(u);
       this.units.push(u);
       this.emit('spawn', { unit: u });
-      return u;
-    }
-
-    // Debug helpers
-    spawnAt(typeKey) {
-      const def = this.config.unitTypes[typeKey];
-      if (!def) return null;
-      const pts = this.config.spawns[def.team] || this.config.spawns.enemy;
-      const n = this.units.filter((u) => u.team === def.team).length;
-      const u = this.spawn(typeKey, pts[n % pts.length]);
-      if (u && this.state.phase === 'ended') { this.state.phase = 'fighting'; this.state.result = ''; }
       return u;
     }
 
@@ -160,7 +157,16 @@
         return;
       }
       const dmg = Math.round(u.damageMin + this.rng() * (u.damageMax - u.damageMin));
-      this.applyDamage(u, target, dmg);
+
+      if (u.aoeRadius > 0) {
+        // Splash: every living foe touching the circle around the impact point.
+        const p = { x: target.x, y: target.y };
+        this.impacts.push({ x: p.x, y: p.y, r: u.aoeRadius, color: u.color, life: this.config.fx.impactLife, maxLife: this.config.fx.impactLife });
+        const hit = foes.filter((f) => f.alive && dist(f, p) <= u.aoeRadius + f.radius);
+        for (const f of hit) this.applyDamage(u, f, dmg);
+      } else {
+        this.applyDamage(u, target, dmg);
+      }
     }
 
     applyDamage(attacker, target, dmg) {
@@ -190,9 +196,10 @@
       }
     }
 
+    // Victory: whole enemy party dead. Defeat: whole hero party dead.
     checkEnd() {
       const s = this.state;
-      if (s.phase === 'ended') return;
+      if (s.phase === 'ended' || s.phase === 'idle') return;
       const heroes = this.living('hero').length;
       const enemies = this.living('enemy').length;
       if (heroes && enemies) return;
@@ -241,6 +248,8 @@
       }
       for (const f of this.fx) { f.life -= dt; f.y -= 8 * dt; }
       this.fx = this.fx.filter((f) => f.life > 0);
+      for (const i of this.impacts) i.life -= dt;
+      this.impacts = this.impacts.filter((i) => i.life > 0);
     }
   }
 

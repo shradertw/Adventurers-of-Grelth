@@ -26,6 +26,23 @@
     </div>
   </div>
 
+  <!-- Edit Mode: spawn point inspector -->
+  <div id="inspector" class="inspector" hidden></div>
+
+  <!-- Import dialog -->
+  <div id="import" class="popup" hidden>
+    <div class="popup-box import-box">
+      <h2>Import</h2>
+      <textarea id="import-text" rows="8" placeholder="Paste unit JSON"></textarea>
+      <div class="restart-row">
+        <label class="btn small file-btn">File<input type="file" id="import-file" accept=".json,application/json" hidden></label>
+        <button class="btn small" data-action="import-cancel">Cancel</button>
+        <button class="btn small primary" data-action="import-go">Import</button>
+      </div>
+      <p id="import-msg" class="muted countdown"></p>
+    </div>
+  </div>
+
   <!-- Menu -->
   <button id="menu-toggle" class="btn menu-toggle" aria-expanded="false" aria-controls="menu">Menu</button>
 
@@ -39,8 +56,20 @@
     </nav>
 
     <div class="tab-body" id="tab-body">
-      <div class="panel" data-panel="party"></div>
-      <div class="panel" data-panel="enemies"></div>
+      <div class="panel" data-panel="party">
+        <div class="view">
+          <div class="panel-head"><span class="ph-title" data-title="hero"></span><button class="btn small" data-action="edit-party" data-team="hero">Edit Party</button></div>
+          <div data-cards="hero"></div>
+        </div>
+        <div class="editor-host" data-editor="hero"></div>
+      </div>
+      <div class="panel" data-panel="enemies">
+        <div class="view">
+          <div class="panel-head"><span class="ph-title" data-title="enemy"></span><button class="btn small" data-action="edit-party" data-team="enemy">Edit Party</button></div>
+          <div data-cards="enemy"></div>
+        </div>
+        <div class="editor-host" data-editor="enemy"></div>
+      </div>
       <div class="panel" data-panel="log"><ol class="log-list" id="log-list"></ol></div>
       <div class="panel" data-panel="stats"></div>
       <div class="panel" data-panel="settings">
@@ -60,10 +89,13 @@
   </section>
 
   <script src="js/config.js"></script>
+  <script src="js/party.js"></script>
   <script src="js/game.js"></script>
   <script src="js/render.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/editor.js"></script>
   <script src="js/debug.js"></script>
+  <script src="js/editmode.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
