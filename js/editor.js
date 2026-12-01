@@ -4,7 +4,7 @@
 
   const LABELS = {
     name: 'Name', color: 'Color', shape: 'Shape', sprite: 'Sprite', team: 'Team', cost: 'Cost',
-    maxHp: 'HP', strength: 'Str', dexterity: 'Dex', dodge: 'Dodge', moveSpeed: 'Speed', radius: 'Size',
+    maxHp: 'HP', strength: 'Str', dexterity: 'Dex', endurance: 'End', dodge: 'Dodge', moveSpeed: 'Speed', radius: 'Size',
     experience: 'Exp', family: 'Family',
     weapon: 'Weapon', head: 'Head', torso: 'Torso', arms: 'Arms', hands: 'Hands', legs: 'Legs', feet: 'Feet',
   };

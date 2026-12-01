@@ -1,7 +1,7 @@
 // Combat formulas, body locations, attacks, and item handling. No DOM.
 //
 //   Attack (per attack)  = weapon AV + dexterity + attack.av
-//   Defense              = dodgeEff * stanceFactor + deflect (deflect only when armed, not downed, not from behind)
+//   Defense              = dodgeEff + deflect (deflect only when armed, not downed, not from behind)
 //   Hit chance           = Attack / (Attack + Defense * zone.hitDifficulty)
 //   Raw damage           = (strength + weapon damageBase + dice) * attack.power * zone.damage
 //   Damage taken         = max(minDamage, round((raw - zone drFlat) * (1 - (drPct + resist[dtype]))))
@@ -133,23 +133,19 @@
         damageMin,
         damageMax,
         maxStance: cfg.meters.stanceBase + def.strength * cfg.meters.stanceStr,
+        maxGrip: cfg.meters.gripBase + def.strength * cfg.meters.gripStr,
+        stanceRegen: (def.endurance || 0) * cfg.meters.stancePerEnd,
       };
     },
 
     // ---- per-hit math ------------------------------------------------------
-    stanceFactor(u, cfg) {
-      const m = cfg.meters, pct = u.maxStance ? u.stance / u.maxStance : 1;
-      if (pct >= m.stanceLow) return 1;
-      return m.stanceLowFloor + (1 - m.stanceLowFloor) * (pct / m.stanceLow);
-    },
-
     attackValue(u, atk) {
       const w = u.disarmed ? FISTS : u.weaponData;
       return w.attackValue + u.dexterity + atk.av;
     },
 
     defenseValue(target, behind, cfg) {
-      let d = target.dodgeEff * Combat.stanceFactor(target, cfg);
+      let d = target.dodgeEff;
       if (!target.disarmed && !target.down && !behind) d += target.deflect;
       if (target.down || target.stunned > 0) d *= cfg.combat.downedDefense;
       return d;
