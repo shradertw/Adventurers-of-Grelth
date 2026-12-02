@@ -143,11 +143,11 @@
       const disabled = u.alive && (u.down > 0 || u.stunned > 0);
       const out = !u.alive;
 
-      // Disabled (down/stunned) and knocked-out units are squished vertically.
-      // Shapes never rotate; only the facing arrow does.
+      // Disabled (down/stunned) living units are squished vertically; dead or
+      // knocked-out units return to full shape. Shapes never rotate; only the facing arrow does.
       ctx.save();
       ctx.translate(x, y);
-      if (disabled || out) { ctx.translate(0, r * 0.35); ctx.scale(1, 0.65); }
+      if (disabled) { ctx.translate(0, r * 0.35); ctx.scale(1, 0.65); }
       ctx.globalAlpha = out ? 0.3 : 1;
       const img = this.sprite(u.sprite);
       if (img) {
