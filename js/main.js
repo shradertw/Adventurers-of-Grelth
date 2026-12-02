@@ -159,6 +159,9 @@
 
   app.renderer = new G.Renderer(document.getElementById('room'), game);
   app.renderer.edit = app.edit;
+  app.camera = new G.Camera(app);
+  app.renderer.camera = app.camera;
+  app.renderer.resize();
   app.ui = new G.UI(app);
   app.editor = new G.Editor(app);
   app.itemsUI = new G.ItemsUI(app);
@@ -245,6 +248,7 @@
       }
     }
 
+    app.camera.update(realDt);
     app.renderer.draw();
 
     // Runtime numbers for Debug
@@ -266,6 +270,7 @@
   document.addEventListener('visibilitychange', () => { last = performance.now(); });
 
   app.resetBattle();
+  app.camera.update(0, true);
   app.ui.refresh(true);
   requestAnimationFrame(frame);
 })(window.G = window.G || {});

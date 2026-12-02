@@ -13,25 +13,39 @@
       this.resize();
     }
 
+    // Canvas fills the stage; the camera decides what part of the world shows.
     resize() {
       const parent = this.canvas.parentElement;
       const cs = getComputedStyle(parent);
-      const w = parent.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-      const h = parent.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-      const size = Math.max(50, Math.floor(Math.min(w, h)));
+      const w = Math.max(50, Math.floor(parent.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)));
+      const h = Math.max(50, Math.floor(parent.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)));
       this.dpr = window.devicePixelRatio || 1;
-      this.cssSize = size;
-      this.canvas.style.width = size + 'px';
-      this.canvas.style.height = size + 'px';
-      this.canvas.width = Math.round(size * this.dpr);
-      this.canvas.height = Math.round(size * this.dpr);
-      this.scale = size / this.game.config.room.size;
+      this.cssW = w;
+      this.cssH = h;
+      this.cssSize = Math.min(w, h);
+      this.canvas.style.width = w + 'px';
+      this.canvas.style.height = h + 'px';
+      this.canvas.width = Math.round(w * this.dpr);
+      this.canvas.height = Math.round(h * this.dpr);
+      this.baseScale = this.cssSize / this.game.config.camera.fitUnits;
+      this.scale = this.scaleFor(this.camera ? this.camera.zoom : 1);
     }
+
+    // px per world unit at a zoom level.
+    scaleFor(zoom) { return this.baseScale * zoom; }
+
+    cam() { return this.camera || { x: this.game.config.room.size / 2, y: this.game.config.room.size / 2, zoom: 1 }; }
 
     // Screen (client) coords -> world units.
     toWorld(clientX, clientY) {
-      const r = this.canvas.getBoundingClientRect();
-      return { x: (clientX - r.left) / this.scale, y: (clientY - r.top) / this.scale };
+      const r = this.canvas.getBoundingClientRect(), c = this.cam(), k = this.scaleFor(c.zoom);
+      return { x: (clientX - r.left - this.cssW / 2) / k + c.x, y: (clientY - r.top - this.cssH / 2) / k + c.y };
+    }
+
+    // World units -> screen (client) coords.
+    toScreen(x, y) {
+      const r = this.canvas.getBoundingClientRect(), c = this.cam(), k = this.scaleFor(c.zoom);
+      return { x: r.left + this.cssW / 2 + (x - c.x) * k, y: r.top + this.cssH / 2 + (y - c.y) * k };
     }
 
     sprite(path) {
@@ -43,8 +57,13 @@
 
     draw() {
       const { ctx, game } = this;
-      const cfg = game.config, k = this.scale;
-      ctx.setTransform(this.dpr * k, 0, 0, this.dpr * k, 0, 0); // draw in world units
+      const cfg = game.config, c = this.cam(), k = (this.scale = this.scaleFor(c.zoom));
+      // Outside the room
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#14110d';
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      // World units, centered on the camera
+      ctx.setTransform(this.dpr * k, 0, 0, this.dpr * k, this.dpr * (this.cssW / 2 - c.x * k), this.dpr * (this.cssH / 2 - c.y * k));
 
       // Floor + walls
       const S = cfg.room.size, w = cfg.room.wallThickness;
