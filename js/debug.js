@@ -21,6 +21,7 @@
         ['state', () => game.state],
         ['units', () => game.units],
         ['edit', () => app.edit],
+        ['camera', () => app.camera],
         ['heroParty', () => app.data.heroParty],
         ['enemyParty', () => app.enemyParty],
         ['location', () => app.data.location],

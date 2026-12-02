@@ -21,7 +21,6 @@
       this.e.on = on;
       this.e.selected = '';
       this.closeInspector();
-      this.canvas.style.touchAction = on ? 'none' : '';
       this.canvas.classList.toggle('editing', on);
       if (on) {
         app.respawn(false);           // units back on their spawn points
@@ -61,6 +60,7 @@
       const c = this.canvas;
       c.addEventListener('pointerdown', (ev) => {
         if (!this.e.on) return;
+        if (this.app.camera && this.app.camera.pinching) { this.drag = null; return; }
         const p = this.app.renderer.toWorld(ev.clientX, ev.clientY);
         this.drag = { unit: this.hitTest(p), start: p, moved: false };
         c.setPointerCapture(ev.pointerId);
@@ -68,6 +68,7 @@
       });
       c.addEventListener('pointermove', (ev) => {
         const d = this.drag;
+        if (this.app.camera && this.app.camera.pinching) { this.drag = null; return; }
         if (!d || !d.unit) return;
         const p = this.app.renderer.toWorld(ev.clientX, ev.clientY);
         if (!d.moved && Math.hypot(p.x - d.start.x, p.y - d.start.y) < 1) return;

@@ -257,6 +257,16 @@
       sideMargin: 4,   // gap from side walls
     },
 
+    // Camera: at zoom 1, fitUnits world units fit the screen's shorter side.
+    // Rooms that fit at the current zoom stay centered; larger ones follow the party.
+    camera: {
+      fitUnits: 100,
+      glide: 4,          // higher = snappier follow
+      minZoom: 0.5,
+      maxZoom: 4,
+      wheelStep: 0.0015, // zoom per wheel delta unit
+    },
+
     sim: {
       tickRate: 60,          // fixed simulation steps per second
       maxStepsPerFrame: 240, // cap so a background tab doesn't freeze on return

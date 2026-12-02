@@ -14,6 +14,11 @@ Live on GitHub Pages from `main`.
 - **Enemies** (temporary costs): Rat 1, Imp 5, Grunt 10, Ogre 20. Default encounter allowance 10.
 - **Spawn points**: one per unit. Auto layout = centered rows, highest cost in the back line. Drag in Edit Mode to place by hand.
 
+## Camera
+- At zoom 1, 100 world units fit the screen's shorter side (`CONFIG.camera.fitUnits`).
+- If the room fits on screen at the current zoom, the camera centers on it; otherwise it glides to the center of the standing heroes (all heroes if none are standing).
+- Zoom with the mouse wheel or a pinch (0.5×–4×); the **1×** button resets. Zoom is saved.
+
 ## Combat
 Each attack targets one of 14 body locations (head, torso, left/right hand, forearm, upper arm, thigh, shin, foot).
 
@@ -72,6 +77,7 @@ Saves store only fields changed from the base templates/items (data version 3), 
 | `js/legacy.js` | Old base values for migrating pre-v3 saves |
 | `js/party.js` | Templates, members, random encounter fill, spawn layout, import/export (no DOM) |
 | `js/game.js` | Simulation core incl. AoE damage (no DOM; runs under Node for testing) |
+| `js/camera.js` | Camera target, glide, wheel/pinch zoom |
 | `js/render.js` | Canvas drawing. Uses a unit's `sprite` image if set, otherwise its `shape`/`color` |
 | `js/ui.js` | Menu, tabs, swipe, end popup, Party/Enemies/Log/Stats tabs |
 | `js/editor.js` | Edit Party: members, templates, allowance/pool, Save/Import/Export |
