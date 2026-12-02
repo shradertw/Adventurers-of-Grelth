@@ -119,6 +119,7 @@
         weaponData: Object.assign({ id: def.weapon || '' }, w),
         armorData: armor,
         attacks,
+        ranged: !!(cfg.archetypes[w.type] || {}).ranged,
         zoneArmor: za,
         attack: w.attackValue + def.dexterity,
         deflect: w.deflect || 0,

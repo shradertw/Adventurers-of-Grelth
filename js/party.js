@@ -12,7 +12,7 @@
   const emptyFam = () => ({ weapon: {}, material: {}, enemy: {}, family: {} });
 
   const NUM_FIELDS = ['cost', 'maxHp', 'strength', 'dexterity', 'endurance', 'dodge', 'moveSpeed', 'radius', 'experience'];
-  const STR_FIELDS = ['name', 'team', 'family', 'shape', 'color', 'sprite', 'weapon'];
+  const STR_FIELDS = ['name', 'team', 'family', 'shape', 'color', 'sprite', 'weapon', 'focus', 'focusMod'];
   const FIELDS = [...STR_FIELDS, ...NUM_FIELDS];
   // Fields from before weapons/armor; stripped from old saves.
   const OBSOLETE = ['damageMin', 'damageMax', 'missChance', 'attackRange', 'attackCooldown', 'aoeRadius'];
@@ -29,8 +29,10 @@
   const FALLBACK = {
     name: 'Unknown', team: 'enemy', cost: 1, maxHp: 50, strength: 3, dexterity: 3, endurance: 4, dodge: 3,
     moveSpeed: 12, radius: 3, shape: 'circle', color: '#888888', sprite: '', weapon: '',
-    experience: 1, family: '',
+    experience: 1, family: '', focus: 'optimal', focusMod: 'any',
   };
+  const FOCUS = ['optimal', 'lifetime', 'healthiest', 'weakest', 'mostDangerous', 'leastDangerous', 'incapacitated'];
+  const MODS = ['any', 'physical', 'ranged'];
 
   const Party = {
     NUM_FIELDS, STR_FIELDS, FIELDS, OBSOLETE, SLOTS, TENDENCY_KEYS, FAM_CATS, uid, clone, emptyArmor, neutralTendencies, emptyFam,
@@ -194,6 +196,8 @@
       }
       if (t.team !== 'hero' && t.team !== 'enemy') t.team = fallbackTeam || 'enemy';
       if (t.shape !== 'circle' && t.shape !== 'square') t.shape = 'circle';
+      if (!FOCUS.includes(t.focus)) t.focus = 'optimal';
+      if (!MODS.includes(t.focusMod)) t.focusMod = 'any';
       if (!/^#[0-9a-f]{6}$/i.test(t.color)) t.color = FALLBACK.color;
       return t;
     },
@@ -210,6 +214,8 @@
         if (!obj.familiarity) obj.familiarity = clone(gearFrom.familiarity || emptyFam());
         if (typeof obj.experience !== 'number') obj.experience = gearFrom.experience || 1;
         if (typeof obj.endurance !== 'number') obj.endurance = gearFrom.endurance || 4;
+        if (typeof obj.focus !== 'string') obj.focus = gearFrom.focus || 'optimal';
+        if (typeof obj.focusMod !== 'string') obj.focusMod = gearFrom.focusMod || 'any';
         if (typeof obj.family !== 'string') obj.family = gearFrom.family || '';
       }
       return obj;

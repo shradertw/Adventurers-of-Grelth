@@ -4,6 +4,7 @@
   const Combat = () => req('combat.js', 'Combat');
   const AI = () => req('ai.js', 'AI');
   const Exp = () => req('experience.js', 'Exp');
+  const Targeting = () => req('targeting.js', 'Targeting');
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -191,16 +192,10 @@
       const primary = weaponAtks.reduce((a, b) => (b.power > a.power ? b : a), weaponAtks[0]);
       const ai = this.config.ai;
 
-      // Target: a foe already in reach first, else the nearest one (skipping a
-      // foe we recently got stuck trying to reach, if there is another).
+      // Target by focus (js/targeting.js).
       if (u.avoidTime > 0) u.avoidTime = Math.max(0, u.avoidTime - dt);
       const gapTo = (f) => Math.max(0, dist(u, f) - u.radius - f.radius);
-      let target = null, bestGap = Infinity;
-      for (const f of foes) {
-        const g = gapTo(f);
-        const k = g <= primary.max ? g - 1000 : (u.avoidTime > 0 && f.id === u.avoidId && foes.length > 1 ? g + 1000 : g);
-        if (k < bestGap) { bestGap = k; target = f; }
-      }
+      const target = Targeting().pick(u, foes, this);
       if (target.id !== u.targetId) { u.stuckTime = 0; u.lastGap = Infinity; }
       u.targetId = target.id;
       const best = dist(u, target) || 0.001;
