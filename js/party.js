@@ -18,7 +18,7 @@
   const OBSOLETE = ['damageMin', 'damageMax', 'missChance', 'attackRange', 'attackCooldown', 'aoeRadius'];
   const SLOTS = ['head', 'torso', 'arms', 'hands', 'legs', 'feet'];
   const emptyArmor = () => ({ head: '', torso: '', arms: '', hands: '', legs: '', feet: '' });
-  const TENDENCY_KEYS = ['head', 'torso', 'arms', 'hands', 'legs', 'feet', 'slash', 'thrust', 'strike', 'shove', 'kick'];
+  const TENDENCY_KEYS = ['head', 'torso', 'arms', 'hands', 'legs', 'feet', 'slash', 'thrust', 'strike', 'bite', 'shove', 'kick'];
   const neutralTendencies = () => Object.fromEntries(TENDENCY_KEYS.map((k) => [k, 1]));
 
   const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);

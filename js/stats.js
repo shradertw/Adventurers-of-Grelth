@@ -2,7 +2,7 @@
 // battles. Aggregates them into chart series. No DOM.
 (function (root) {
   const GROUPS = ['head', 'torso', 'arms', 'hands', 'legs', 'feet'];
-  const ATTACKS = ['slash', 'thrust', 'strike', 'shove', 'kick'];
+  const ATTACKS = ['slash', 'thrust', 'strike', 'bite', 'shove', 'kick'];
   const ZONE_GROUP = { head: 'head', torso: 'torso', upperArm: 'arms', forearm: 'arms', hand: 'hands', thigh: 'legs', shin: 'legs', foot: 'feet' };
   // 'rightForearm' -> 'arms'
   const zoneGroup = (loc) => {

@@ -214,7 +214,7 @@
         const head = start + sweep * Math.min(1, t * 1.6);
         ctx.lineWidth = 0.7;
         ctx.beginPath(); ctx.arc(a.x, a.y, a.reach, Math.max(start, head - 0.9), head); ctx.stroke();
-      } else if (a.type === 'thrust') {
+      } else if (a.type === 'thrust' || a.type === 'bite') {
         const len = Math.hypot(a.tx - a.x, a.ty - a.y);
         const p = Math.min(1, t * 1.8) * len;
         const px = a.x + dx * p, py = a.y + dy * p;
