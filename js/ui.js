@@ -70,7 +70,7 @@
       const body = $('#tab-body');
       let start = null;
       body.addEventListener('pointerdown', (e) => {
-        if (e.target.closest('input, select, textarea, summary')) { start = null; return; }
+        if (e.target.closest('input, select, textarea, summary, .chart')) { start = null; return; }
         start = { x: e.clientX, y: e.clientY, t: performance.now() };
       });
       body.addEventListener('pointercancel', () => (start = null));
@@ -165,7 +165,7 @@
       const tab = this.state.tab;
       if (tab === 'party') this.renderUnits('party', 'hero');
       else if (tab === 'enemies') this.renderUnits('enemies', 'enemy');
-      else if (tab === 'stats') this.renderStats();
+      else if (tab === 'stats') { this.renderStats(); if (force && this.app.statsUI) this.app.statsUI.render(); }
       else if (tab === 'debug') this.app.debug.refresh(force);
     }
 
@@ -299,8 +299,9 @@
         ['Damage dealt', s.damageDealt], ['Damage taken', s.damageTaken],
         ['Attacks', s.attacks], ['Hit rate', acc], ['Sim time', fmt(s.simTime) + 's'],
       ];
-      $('[data-panel="stats"]').innerHTML =
-        `<dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
+      const html = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+      const kv = $('#totals-kv');
+      if (kv.innerHTML !== html) kv.innerHTML = html;
     }
   }
 
