@@ -15,7 +15,8 @@
     try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; }
   }
 
-  const DATA_VERSION = 3;
+  // 3: saves store diffs from base. 4: power costs x5-ish (Rat 1, Imp 5, Grunt 10, Ogre 20).
+  const DATA_VERSION = 4;
 
   // Saved data merged over defaults. Saves (v3+) store only fields changed from
   // the base templates/items, so base updates reach existing saves. Older saves
@@ -23,7 +24,7 @@
   // to keep only the fields the user actually edited.
   function loadData(saved) {
     const cfg = G.CONFIG, d = saved.data || {};
-    const legacy = (d.version || 0) < DATA_VERSION ? (G.LEGACY_BASE || { unitTemplates: {}, itemTemplates: {} }) : null;
+    const legacy = (d.version || 0) < 3 ? (G.LEGACY_BASE || { unitTemplates: {}, itemTemplates: {} }) : null;
     const delta = (oldBase, entry) => (legacy ? Party.diff(oldBase || {}, entry) : entry);
 
     const templates = Party.clone(cfg.unitTemplates);
@@ -49,6 +50,10 @@
     });
 
     const location = d.location || Party.clone(cfg.defaults.location);
+    // v4 raised power costs (Grunt 3 -> 10): scale old allowances so they still afford the same fights.
+    if (d.location && (d.version || 0) < 4) {
+      for (const enc of location.encounters) enc.allowance = Math.round(enc.allowance * 10 / 3);
+    }
     return { templates, items, heroParty, location };
   }
 
@@ -180,7 +185,7 @@
     }
   });
 
-  const VERB = { slash: 'slashes', thrust: 'thrusts at', strike: 'strikes', shove: 'shoves', kick: 'kicks' };
+  const VERB = { slash: 'slashes', thrust: 'thrusts at', strike: 'strikes', shove: 'shoves', kick: 'kicks', bite: 'bites' };
   const where = (d) => (d.atk.kind === 'shove' ? d.target.name : `${d.target.name}'s ${(G.Combat.location(d.loc) || { label: d.loc }).label}`);
   game.on((type, d) => {
     switch (type) {

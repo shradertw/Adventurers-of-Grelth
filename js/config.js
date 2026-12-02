@@ -28,9 +28,19 @@
         familiarity: { weapon: { sword: 9700 }, material: { leather: 9700 }, enemy: {}, family: {} },
         tendencies: { head: 1, torso: 1, arms: 1, hands: 1, legs: 1, feet: 1, slash: 1, thrust: 1, strike: 1, shove: 1, kick: 1 },
       },
+      rat: {
+        name: 'Rat', team: 'enemy', cost: 1,
+        maxHp: 10, strength: 0, dexterity: 4, endurance: 2, dodge: 3, moveSpeed: 22, radius: 2,
+        shape: 'circle', color: '#8a6a4a', sprite: '',
+        weapon: 'teeth',
+        armor: { head: '', torso: '', arms: '', hands: '', legs: '', feet: '' },
+        experience: 1, family: 'beast',
+        familiarity: { weapon: { bite: 9700 }, material: {}, enemy: {}, family: {} },
+        tendencies: { head: 0.5, torso: 0.8, arms: 1, hands: 1.2, legs: 1.4, feet: 1.4, slash: 1, thrust: 1, strike: 1, shove: 0.2, kick: 0.2 },
+      },
       imp: {
-        name: 'Imp', team: 'enemy', cost: 1,
-        maxHp: 18, strength: 1, dexterity: 7, dodge: 14, endurance: 3, moveSpeed: 26, radius: 2.5,
+        name: 'Imp', team: 'enemy', cost: 5,
+        maxHp: 18, strength: 1, dexterity: 7, dodge: 10, endurance: 3, moveSpeed: 26, radius: 2.5,
         shape: 'square', color: '#c86be0', sprite: '',
         weapon: 'claws',
         armor: { head: '', torso: '', arms: '', hands: '', legs: '', feet: '' },
@@ -39,7 +49,7 @@
         tendencies: { head: 0.6, torso: 0.9, arms: 1.1, hands: 1.3, legs: 1.3, feet: 1, slash: 1, thrust: 1, strike: 1, shove: 0.4, kick: 0.6 },
       },
       grunt: {
-        name: 'Grunt', team: 'enemy', cost: 3,
+        name: 'Grunt', team: 'enemy', cost: 10,
         maxHp: 115, strength: 7, dexterity: 6, dodge: 7, endurance: 6, moveSpeed: 14, radius: 4,
         shape: 'square', color: '#e05555', sprite: '',
         weapon: 'hand-axe',
@@ -49,7 +59,7 @@
         tendencies: { head: 1.1, torso: 1.2, arms: 1, hands: 0.8, legs: 1, feet: 0.9, slash: 1, thrust: 1, strike: 1, shove: 1, kick: 1 },
       },
       ogre: {
-        name: 'Ogre', team: 'enemy', cost: 4,
+        name: 'Ogre', team: 'enemy', cost: 20,
         maxHp: 150, strength: 13, dexterity: 2, dodge: 2, endurance: 8, moveSpeed: 8, radius: 6,
         shape: 'square', color: '#7a9a3a', sprite: '',
         weapon: 'log',
@@ -67,6 +77,7 @@
     //   drPct + resist[damage type] reduces the rest; hindrance lowers dodge everywhere.
     itemTemplates: {
       'short-sword': { kind: 'weapon', name: 'Short Sword', type: 'sword', damageBase: 3, diceCount: 1, diceSides: 7, attackValue: 4, deflect: 4, weight: 2, reach: 2.5, aoeRadius: 0 },
+      teeth: { kind: 'weapon', name: 'Teeth', type: 'bite', damageBase: 0, diceCount: 1, diceSides: 2, attackValue: 3, deflect: 0, weight: 0, reach: 1.2, aoeRadius: 0 },
       claws: { kind: 'weapon', name: 'Claws', type: 'claws', damageBase: 0, diceCount: 1, diceSides: 3, attackValue: 4, deflect: 1, weight: 0, reach: 1.5, aoeRadius: 0 },
       'hand-axe': { kind: 'weapon', name: 'Hand Axe', type: 'axe', damageBase: 2, diceCount: 1, diceSides: 6, attackValue: 3, deflect: 2, weight: 3, reach: 2.5, aoeRadius: 0 },
       log: { kind: 'weapon', name: 'Log', type: 'club', damageBase: 4, diceCount: 1, diceSides: 8, attackValue: 4, deflect: 1, weight: 8, reach: 3.5, aoeRadius: 6 },
@@ -135,6 +146,9 @@
       staff: {
         strike: { dtype: 'blunt', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 1.3, stun: 2 },
         thrust: { dtype: 'blunt', power: 0.6, av: 1, range: [0.3, 1], speed: 0.9, stance: 1.1, stun: 1 },
+      },
+      bite: {
+        bite: { dtype: 'pierce', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 0.4, stun: 1 },
       },
       claws: {
         slash: { dtype: 'sharp', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 0.5, stun: 1 },
@@ -231,7 +245,7 @@
       heroParty: { name: 'Party', members: [{ template: 'adventurer' }] },
       location: {
         name: 'Cellar',
-        encounters: [{ name: 'Encounter 1', allowance: 3, pool: ['imp', 'grunt', 'ogre'] }],
+        encounters: [{ name: 'Encounter 1', allowance: 10, pool: ['rat', 'imp', 'grunt', 'ogre'] }],
       },
     },
 

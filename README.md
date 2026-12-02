@@ -11,6 +11,7 @@ Live on GitHub Pages from `main`.
 - **Party**: a list of members. The hero party ignores power. Enemy parties fill an encounter's power allowance.
 - **Location → Encounters**: one location, one encounter for now. An encounter = one enemy party, randomly filled from its pool up to its allowance. Victory = whole enemy party dead.
 - **Items**: weapons and armor in a shared library (Items tab). Units equip 1 weapon + 5 armor slots (head, torso, hands, legs, feet).
+- **Enemies** (temporary costs): Rat 1, Imp 5, Grunt 10, Ogre 20. Default encounter allowance 10.
 - **Spawn points**: one per unit. Auto layout = centered rows, highest cost in the back line. Drag in Edit Mode to place by hand.
 
 ## Combat
