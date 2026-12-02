@@ -345,11 +345,11 @@
 
       // Stance (all hits)
       const stanceDmg = AI().stanceDamage(u, atk, zone, raw, cfg, target);
-      // Hits on a broken (down) unit keep draining it, so it stays down longer.
-      if (stanceDmg > 0) {
+      // No stance damage while down: the unit's stance recovers uninterrupted.
+      if (stanceDmg > 0 && !target.down) {
         target.stance = Math.max(0, target.stance - stanceDmg);
         target.lastStanceHit = t;
-        if (target.stance <= 0 && !target.down) {
+        if (target.stance <= 0) {
           target.down = 1;
           this.stats.knockdowns += 1;
           fx.push('down');
