@@ -10,6 +10,7 @@
     // Base unit templates. Edited/saved/imported copies live in the save data;
     // these are the defaults (and what "Reset" restores).
     // cost: power cost. weapon: item id. armor: item id per slot ('' = none).
+    // endurance: stance recovery (see meters.stancePerEnd).
     // experience: base Experience (see experience block). family: creature family.
     // familiarity: starting xp per weapon archetype / armor material / enemy template / family
     //   (9700 xp = multiplier 1.0, i.e. fully trained; none = 0.5).
@@ -19,7 +20,7 @@
     unitTemplates: {
       adventurer: {
         name: 'Adventurer', team: 'hero', cost: 3,
-        maxHp: 100, strength: 5, dexterity: 6, dodge: 8, moveSpeed: 18, radius: 4,
+        maxHp: 100, strength: 5, dexterity: 6, dodge: 8, endurance: 5, moveSpeed: 18, radius: 4,
         shape: 'circle', color: '#4fa3ff', sprite: '',
         weapon: 'short-sword',
         armor: { head: 'leather-cap', torso: 'leather-torso', arms: '', hands: 'leather-gloves', legs: 'leather-pants', feet: 'leather-boots' },
@@ -29,7 +30,7 @@
       },
       imp: {
         name: 'Imp', team: 'enemy', cost: 1,
-        maxHp: 18, strength: 1, dexterity: 7, dodge: 14, moveSpeed: 26, radius: 2.5,
+        maxHp: 18, strength: 1, dexterity: 7, dodge: 14, endurance: 3, moveSpeed: 26, radius: 2.5,
         shape: 'square', color: '#c86be0', sprite: '',
         weapon: 'claws',
         armor: { head: '', torso: '', arms: '', hands: '', legs: '', feet: '' },
@@ -39,7 +40,7 @@
       },
       grunt: {
         name: 'Grunt', team: 'enemy', cost: 3,
-        maxHp: 115, strength: 7, dexterity: 6, dodge: 7, moveSpeed: 14, radius: 4,
+        maxHp: 115, strength: 7, dexterity: 6, dodge: 7, endurance: 6, moveSpeed: 14, radius: 4,
         shape: 'square', color: '#e05555', sprite: '',
         weapon: 'hand-axe',
         armor: { head: '', torso: 'leather-torso', arms: '', hands: '', legs: 'leather-pants', feet: 'leather-boots' },
@@ -49,7 +50,7 @@
       },
       ogre: {
         name: 'Ogre', team: 'enemy', cost: 4,
-        maxHp: 150, strength: 13, dexterity: 2, dodge: 2, moveSpeed: 8, radius: 6,
+        maxHp: 150, strength: 13, dexterity: 2, dodge: 2, endurance: 8, moveSpeed: 8, radius: 6,
         shape: 'square', color: '#7a9a3a', sprite: '',
         weapon: 'log',
         armor: { head: '', torso: 'cloth-shirt', arms: '', hands: '', legs: 'cloth-pants', feet: '' },
@@ -172,14 +173,15 @@
       stanceDamage: 1.2,              // stance damage per point of raw damage, x zone/attack multipliers,
                                       // x (attacker size / defender size) ^ stanceSizePow
       stanceSizePow: 2,
-      stanceRegenDelay: 2, stanceRegen: 10,
-      stanceLow: 0.5,                 // below this fraction, dodge + attack speed drop
-      stanceLowFloor: 0.6,            // multiplier at 0 stance
-      maxStanceHit: 0.6,              // one hit removes at most this fraction of max stance
-      downTime: 2.0, downRecover: 0.6,
-      getUpGrace: 1.5, graceStance: 0.5, // after getting up: x stance damage for this long
+      // Stance regen per second = endurance * stancePerEnd (x Experience).
+      // Normally starts stanceRegenDelay after the last stance hit. At 0 the stance
+      // is broken: the unit is down (x combat.downedDamage damage taken) and
+      // regenerates at once; hits keep draining it; it gets up when stance is full.
+      stancePerEnd: 4, stanceRegenDelay: 2,
       gripRef: 12,                    // grip loss = zone.grip * (pre-zone raw damage / gripRef)
-      gripMax: 100, gripRegenDelay: 2, gripRegen: 6, disarmAt: 20, disarmTime: 3, gripRecover: 60,
+      gripBase: 100, gripStr: 10,     // max grip = gripBase + str * gripStr
+      gripRegenDelay: 2, gripRegen: 6, disarmAt: 20, disarmTime: 3,
+      gripRecover: 0.6,               // fraction of max grip after re-gripping
       stunPerDamage: 1.5, stunThreshold: 30, stunDecay: 10, stunTime: 1.2,
       pushDecay: 6,                   // knockback velocity decay per second
     },
@@ -219,6 +221,9 @@
       backoffSpeed: 0.75,      // x move speed when stepping back to preferred range
       pressTo: 0.6,           // preferred spot in the primary attack's range band (0 = min, 1 = max)
       pressSpeed: 0.5,        // x move speed when pressing in while in range
+      stuckTime: 1.0,         // seconds without getting closer before trying another foe
+      stuckProgress: 0.25,    // fraction of a step that counts as progress
+      avoidTime: 2.5,         // seconds to prefer other foes after getting stuck
     },
 
     // Defaults for a fresh save.

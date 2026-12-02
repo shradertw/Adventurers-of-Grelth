@@ -11,7 +11,7 @@
   const FAM_CATS = ['weapon', 'material', 'enemy', 'family'];
   const emptyFam = () => ({ weapon: {}, material: {}, enemy: {}, family: {} });
 
-  const NUM_FIELDS = ['cost', 'maxHp', 'strength', 'dexterity', 'dodge', 'moveSpeed', 'radius', 'experience'];
+  const NUM_FIELDS = ['cost', 'maxHp', 'strength', 'dexterity', 'endurance', 'dodge', 'moveSpeed', 'radius', 'experience'];
   const STR_FIELDS = ['name', 'team', 'family', 'shape', 'color', 'sprite', 'weapon'];
   const FIELDS = [...STR_FIELDS, ...NUM_FIELDS];
   // Fields from before weapons/armor; stripped from old saves.
@@ -27,7 +27,7 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
 
   const FALLBACK = {
-    name: 'Unknown', team: 'enemy', cost: 1, maxHp: 50, strength: 3, dexterity: 3, dodge: 3,
+    name: 'Unknown', team: 'enemy', cost: 1, maxHp: 50, strength: 3, dexterity: 3, endurance: 4, dodge: 3,
     moveSpeed: 12, radius: 3, shape: 'circle', color: '#888888', sprite: '', weapon: '',
     experience: 1, family: '',
   };
@@ -209,6 +209,7 @@
         if (!obj.tendencies) obj.tendencies = clone(gearFrom.tendencies || neutralTendencies());
         if (!obj.familiarity) obj.familiarity = clone(gearFrom.familiarity || emptyFam());
         if (typeof obj.experience !== 'number') obj.experience = gearFrom.experience || 1;
+        if (typeof obj.endurance !== 'number') obj.endurance = gearFrom.endurance || 4;
         if (typeof obj.family !== 'string') obj.family = gearFrom.family || '';
       }
       return obj;

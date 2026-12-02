@@ -19,11 +19,11 @@ Each attack targets one of 14 body locations (head, torso, left/right hand, fore
 | | Formula |
 |---|---|
 | Attack | weapon AV + Dex + attack AV |
-| Defense | effective dodge × stance factor + weapon deflect (no deflect from behind / when disarmed or down) |
+| Defense | effective dodge + weapon deflect (no deflect from behind / when disarmed or down) |
 | Hit chance | Attack / (Attack + Defense × zone hit difficulty) |
 | Raw damage | (Str + weapon base + NdS) × attack power × zone damage × arm weakness |
 | Damage taken | max(1, round((raw − zone flat DR) × (1 − zone %DR vs damage type))) |
-| Stance damage | raw × attack stance × zone stance × (attacker size / defender size)², max 60% of max stance per hit |
+| Stance damage | raw × attack stance × zone stance × (attacker size / defender size)² |
 
 | Zone | Effect |
 |---|---|
@@ -34,7 +34,9 @@ Each attack targets one of 14 body locations (head, torso, left/right hand, fore
 | Thigh / shin | slows for the battle, stance damage |
 | Foot | slows more, heavy stance damage, hard to hit |
 
-- **Stance**: below 50%, dodge and attack speed drop; at 0 the unit is down (×2 damage taken) until it recovers.
+- **Stance** (max 40 + 4 × Str): no effect until it hits 0. Then it's broken: the unit is down (×2 damage taken) until stance refills completely. Hits keep draining it, so heavy hitters can keep a unit down.
+- **Endurance**: stance regen = 4 × Endurance per second (× Experience); starts 2 s after the last stance hit, immediately while down.
+- **Grip** (max 100 + 10 × Str): hand/arm hits drain it; at 20 the unit is disarmed (fists) for 3 s, then re-grips at 60%.
 - **Attacks** come from the weapon archetype (`CONFIG.archetypes`): slash / thrust / strike with range bands; plus shove and kick for everyone (`CONFIG.bodyAttacks`).
 - **Armor** protects only the zones in its `coverage`; `resist` adds to %DR per damage type (sharp / pierce / blunt).
 - **AI** scores each usable (attack, zone) by hit chance × value (damage + grip / stance / stun / slow / weaken effects) × personality `tendencies`, then picks by softmax (`CONFIG.ai.temperature`).

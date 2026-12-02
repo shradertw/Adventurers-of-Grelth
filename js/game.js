@@ -98,10 +98,9 @@
         fistAttacks: fists,
         // meters
         stance: def.maxStance,
-        grip: m.gripMax,
+        grip: def.maxGrip,
         stun: 0,
-        down: 0,            // seconds left knocked down
-        grace: 0,           // seconds of reduced stance damage after getting up
+        down: 0,            // 1 while stance is broken (down until stance is full)
         stunned: 0,         // seconds left stunned
         disarmed: 0,        // seconds left disarmed
         slowMult: 1,        // from leg/foot hits, rest of battle
@@ -110,6 +109,7 @@
         lastGripHit: -99,
         vx: 0, vy: 0,       // knockback
         wantsSpace: false,
+        stuckTime: 0, lastGap: Infinity, avoidId: 0, avoidTime: 0,
         kills: 0,
         damageDealt: 0,
         hitFlash: 0,        // fx timer
@@ -161,23 +161,22 @@
         if (Math.hypot(u.vx, u.vy) < 0.2) u.vx = u.vy = 0;
         this.clampToRoom(u);
       }
+      const regen = (u.stanceRegen || 0) * (u.E || 1) * dt;
       if (u.down > 0) {
-        u.down -= dt;
-        if (u.down <= 0) { u.down = 0; u.stance = u.maxStance * m.downRecover; u.lastStanceHit = t; u.grace = m.getUpGrace; this.emit('getUp', { unit: u }); }
+        u.stance = Math.min(u.maxStance, u.stance + regen);
+        if (u.stance >= u.maxStance) { u.down = 0; this.emit('getUp', { unit: u }); }
       } else if (t - u.lastStanceHit > m.stanceRegenDelay) {
-        u.stance = Math.min(u.maxStance, u.stance + m.stanceRegen * (u.E || 1) * dt);
+        u.stance = Math.min(u.maxStance, u.stance + regen);
       }
-      if (u.grace > 0) u.grace = Math.max(0, u.grace - dt);
       if (u.stunned > 0) u.stunned = Math.max(0, u.stunned - dt);
       u.stun = Math.max(0, u.stun - m.stunDecay * dt);
       if (u.disarmed > 0) {
         u.disarmed -= dt;
-        if (u.disarmed <= 0) { u.disarmed = 0; u.grip = m.gripRecover; u.lastGripHit = t; this.emit('regrip', { unit: u }); }
+        if (u.disarmed <= 0) { u.disarmed = 0; u.grip = u.maxGrip * m.gripRecover; u.lastGripHit = t; this.emit('regrip', { unit: u }); }
       } else if (t - u.lastGripHit > m.gripRegenDelay) {
-        u.grip = Math.min(m.gripMax, u.grip + m.gripRegen * dt);
+        u.grip = Math.min(u.maxGrip, u.grip + m.gripRegen * dt);
       }
-      // Low stance slows attacks
-      u.cooldownLeft = Math.max(0, u.cooldownLeft - dt * Combat().stanceFactor(u, this.config));
+      u.cooldownLeft = Math.max(0, u.cooldownLeft - dt);
     }
 
     think(u, dt) {
@@ -187,10 +186,24 @@
       const foes = this.living(u.team === 'hero' ? 'enemy' : 'hero');
       if (!foes.length) { u.action = 'idle'; u.targetId = 0; return; }
 
-      // Nearest living foe
-      let target = foes[0], best = dist(u, target);
-      for (const f of foes) { const d = dist(u, f); if (d < best) { best = d; target = f; } }
+      const attacks = u.disarmed ? u.fistAttacks : u.attacks;
+      const weaponAtks = attacks.filter((a) => a.kind === 'weapon');
+      const primary = weaponAtks.reduce((a, b) => (b.power > a.power ? b : a), weaponAtks[0]);
+      const ai = this.config.ai;
+
+      // Target: a foe already in reach first, else the nearest one (skipping a
+      // foe we recently got stuck trying to reach, if there is another).
+      if (u.avoidTime > 0) u.avoidTime = Math.max(0, u.avoidTime - dt);
+      const gapTo = (f) => Math.max(0, dist(u, f) - u.radius - f.radius);
+      let target = null, bestGap = Infinity;
+      for (const f of foes) {
+        const g = gapTo(f);
+        const k = g <= primary.max ? g - 1000 : (u.avoidTime > 0 && f.id === u.avoidId && foes.length > 1 ? g + 1000 : g);
+        if (k < bestGap) { bestGap = k; target = f; }
+      }
+      if (target.id !== u.targetId) { u.stuckTime = 0; u.lastGap = Infinity; }
       u.targetId = target.id;
+      const best = dist(u, target) || 0.001;
 
       // Turn toward target
       const want = Math.atan2(target.y - u.y, target.x - u.x);
@@ -198,36 +211,46 @@
       const turn = this.config.combat.turnRate * dt;
       u.facing = wrap(u.facing + Math.max(-turn, Math.min(turn, diff)));
 
-      const gap = best - u.radius - target.radius;
-      const attacks = u.disarmed ? u.fistAttacks : u.attacks;
-      const weaponAtks = attacks.filter((a) => a.kind === 'weapon');
-      const primary = weaponAtks.reduce((a, b) => (b.power > a.power ? b : a), weaponAtks[0]);
+      // Overlapping units count as touching (gap 0), never negative.
+      const gap = gapTo(target);
       const speed = u.moveSpeed * u.slowMult * dt;
+      const dx = (target.x - u.x) / best, dy = (target.y - u.y) / best;
 
       // Movement: hold the primary attack's range band.
-      u.wantsSpace = gap < primary.min;
+      u.wantsSpace = primary.min > 0 && gap < primary.min;
       if (gap > primary.max) {
         u.action = 'moving';
         const stepLen = Math.min(speed, gap - primary.max + 0.01);
-        u.x += ((target.x - u.x) / best) * stepLen;
-        u.y += ((target.y - u.y) / best) * stepLen;
+        const [sx, sy] = this.steer(u, target, dx, dy, stepLen);
+        u.x += sx * stepLen;
+        u.y += sy * stepLen;
         this.clampToRoom(u);
+        // Not getting closer? Try another foe for a while.
+        if (gap > u.lastGap - speed * ai.stuckProgress) u.stuckTime = (u.stuckTime || 0) + dt;
+        else u.stuckTime = 0;
+        u.lastGap = gap;
+        if (u.stuckTime > ai.stuckTime && foes.length > 1) {
+          u.avoidId = target.id; u.avoidTime = ai.avoidTime; u.stuckTime = 0;
+        }
       } else if (u.wantsSpace) {
         u.action = 'backing';
-        const stepLen = Math.min(speed * this.config.ai.backoffSpeed, primary.min - gap);
-        u.x -= ((target.x - u.x) / best) * stepLen;
-        u.y -= ((target.y - u.y) / best) * stepLen;
+        u.stuckTime = 0;
+        const stepLen = Math.min(speed * ai.backoffSpeed, primary.min - gap);
+        u.x -= dx * stepLen;
+        u.y -= dy * stepLen;
         this.clampToRoom(u);
-      } else if (gap > primary.min + (primary.max - primary.min) * this.config.ai.pressTo) {
+      } else if (gap > primary.min + (primary.max - primary.min) * ai.pressTo) {
         // In range but press closer toward the preferred spot in the band.
         u.action = 'attacking';
-        const want = primary.min + (primary.max - primary.min) * this.config.ai.pressTo;
-        const stepLen = Math.min(speed * this.config.ai.pressSpeed, gap - want);
-        u.x += ((target.x - u.x) / best) * stepLen;
-        u.y += ((target.y - u.y) / best) * stepLen;
+        u.stuckTime = 0;
+        const wantGap = primary.min + (primary.max - primary.min) * ai.pressTo;
+        const stepLen = Math.min(speed * ai.pressSpeed, gap - wantGap);
+        u.x += dx * stepLen;
+        u.y += dy * stepLen;
         this.clampToRoom(u);
       } else {
         u.action = 'attacking';
+        u.stuckTime = 0;
       }
 
       if (u.cooldownLeft > 0) return;
@@ -235,6 +258,27 @@
       if (!available.length) return;
       const choice = AI().choose(u, target, available, this);
       if (choice) this.perform(u, target, choice);
+    }
+
+    // Direction toward the target, bent sideways around units in the way.
+    steer(u, target, dx, dy, stepLen) {
+      const px = -dy, py = dx;
+      let side = 0;
+      for (const o of this.units) {
+        if (o === u || o === target || (!o.alive && o.team === 'enemy')) continue;
+        const rx = o.x - u.x, ry = o.y - u.y;
+        const along = rx * dx + ry * dy;
+        if (along <= 0 || along > u.radius + o.radius + stepLen + 3) continue;
+        const lat = rx * px + ry * py;
+        const clear = u.radius + o.radius + 0.5;
+        if (Math.abs(lat) >= clear) continue;
+        side += -(Math.sign(lat) || (u.id % 2 ? 1 : -1)) * (1 - Math.abs(lat) / clear);
+      }
+      if (!side) return [dx, dy];
+      const k = Math.max(-1.5, Math.min(1.5, side * 1.5));
+      let sx = dx + px * k, sy = dy + py * k;
+      const n = Math.hypot(sx, sy) || 1;
+      return [sx / n, sy / n];
     }
 
     perform(u, target, c) {
@@ -301,12 +345,12 @@
 
       // Stance (all hits)
       const stanceDmg = AI().stanceDamage(u, atk, zone, raw, cfg, target);
-      if (stanceDmg > 0 && !target.down) {
+      // Hits on a broken (down) unit keep draining it, so it stays down longer.
+      if (stanceDmg > 0) {
         target.stance = Math.max(0, target.stance - stanceDmg);
         target.lastStanceHit = t;
-        if (target.stance <= 0) {
-          target.down = m.downTime;
-          target.stance = 0;
+        if (target.stance <= 0 && !target.down) {
+          target.down = 1;
           this.stats.knockdowns += 1;
           fx.push('down');
         }

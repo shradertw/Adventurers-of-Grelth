@@ -121,19 +121,21 @@
       const fx = this.game.config.fx;
       const t = u.lunge > 0 ? Math.sin((u.lunge / fx.lungeTime) * Math.PI) * fx.lungeDistance : 0;
       const x = u.x + u.lungeDx * t, y = u.y + u.lungeDy * t, r = u.radius;
-      const down = u.alive && u.down > 0;
+      const disabled = u.alive && (u.down > 0 || u.stunned > 0);
       const out = !u.alive;
 
+      // Disabled (down/stunned) and knocked-out units are squished vertically.
+      // Shapes never rotate; only the facing arrow does.
       ctx.save();
       ctx.translate(x, y);
-      if (down || out) { ctx.rotate(u.facing); ctx.scale(1, 0.55); }   // lying down / knocked out
+      if (disabled || out) { ctx.translate(0, r * 0.35); ctx.scale(1, 0.65); }
       ctx.globalAlpha = out ? 0.3 : 1;
       const img = this.sprite(u.sprite);
       if (img) {
         ctx.drawImage(img, -r, -r, r * 2, r * 2);
       } else {
         ctx.fillStyle = u.hitFlash > 0 ? '#ffffff' : u.color;
-        ctx.strokeStyle = down ? '#e0c040' : 'rgba(0,0,0,0.6)';
+        ctx.strokeStyle = 'rgba(0,0,0,0.6)';
         ctx.lineWidth = 0.5;
         ctx.beginPath();
         if (u.shape === 'square') ctx.rect(-r, -r, r * 2, r * 2);
@@ -142,7 +144,6 @@
         ctx.stroke();
       }
       ctx.restore();
-
       if (out) {
         if (u.team === 'enemy') {
           ctx.globalAlpha = 0.3;
@@ -157,14 +158,19 @@
         return;
       }
 
-      // Facing notch (gray while disarmed)
-      if (!down) {
-        const f = u.facing, tip = r + 1.2;
+      // Facing arrow (the only part that rotates; gray while disarmed)
+      {
+        // Follows the squished outline when disabled.
+        const f = u.facing, cy = disabled ? y + r * 0.35 : y, ky = disabled ? 0.65 : 1;
+        // Distance from center to the shape's edge in direction a.
+        const edge = (a) => (u.shape === 'square' ? r / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))) : r);
+        const pt = (a, d) => [x + Math.cos(a) * d, cy + Math.sin(a) * d * ky];
+        const e = edge(f);
         ctx.fillStyle = u.disarmed > 0 ? '#888' : '#f4ead8';
         ctx.beginPath();
-        ctx.moveTo(x + Math.cos(f) * tip, y + Math.sin(f) * tip);
-        ctx.lineTo(x + Math.cos(f + 0.45) * (r - 0.2), y + Math.sin(f + 0.45) * (r - 0.2));
-        ctx.lineTo(x + Math.cos(f - 0.45) * (r - 0.2), y + Math.sin(f - 0.45) * (r - 0.2));
+        ctx.moveTo(...pt(f, e + 1.4));
+        ctx.lineTo(...pt(f + 0.3, e - 0.3));
+        ctx.lineTo(...pt(f - 0.3, e - 0.3));
         ctx.closePath();
         ctx.fill();
       }

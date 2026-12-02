@@ -198,7 +198,7 @@
         set('action', status);
         set('hp', `${fmt(u.hp)}/${u.maxHp}`);
         set('stance', `${Math.round(u.stance)}/${u.maxStance}`);
-        set('grip', `${Math.round(u.grip)}`);
+        set('grip', `${Math.round(u.grip)}/${u.maxGrip}`);
         set('slow', `${Math.round(u.slowMult * 100)}%`);
         set('weak', `${Math.round(u.damageMult * 100)}%`);
         set('last', u.lastAttack || '–');
@@ -263,7 +263,7 @@
           kv([
             ['Stance', '', 'stance'], ['Grip', '', 'grip'],
             ['Speed', '', 'slow'], ['Damage', '', 'weak'],
-            ['Str', u.strength], ['Dex', u.dexterity],
+            ['Str', u.strength], ['Dex', u.dexterity], ['End', `${u.endurance} · ${+(u.stanceRegen * (u.E || 1)).toFixed(1)}/s`],
             ['Attack', u.attack], ['Dodge', `${u.dodge} − ${u.hindrance} = ${u.dodgeEff}`], ['Deflect', u.deflect],
             ['Move', u.moveSpeed], ['Size', u.radius], ['Cost', u.cost],
             ['Last', '', 'last'], ['Kills', u.kills, 'kills'], ['Dealt', u.damageDealt, 'dealt'],
