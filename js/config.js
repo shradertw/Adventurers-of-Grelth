@@ -178,7 +178,7 @@
       // is broken: the unit is down (x combat.downedDamage damage taken) and
       // regenerates at once; hits keep draining it; it gets up when stance is full.
       stancePerEnd: 4, stanceRegenDelay: 2,
-      gripRef: 12,                    // grip loss = zone.grip * (pre-zone raw damage / gripRef)
+      gripRef: 7.5,                   // grip loss = zone.grip * (pre-zone raw damage / gripRef)
       gripBase: 100, gripStr: 10,     // max grip = gripBase + str * gripStr
       gripRegenDelay: 2, gripRegen: 6, disarmAt: 20, disarmTime: 3,
       gripRecover: 0.6,               // fraction of max grip after re-gripping

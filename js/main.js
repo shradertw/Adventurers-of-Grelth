@@ -1,6 +1,7 @@
 // Wires everything together: data, encounters, game loop, saving, auto-restart, log hooks.
 (function (G) {
   const SAVE_KEY = 'grelth.save.v1';
+  const STATS_KEY = 'grelth.stats.v1'; // per-battle chart history, kept apart from the main save
   const { Party } = G;
 
   const DEFAULT_SETTINGS = {
@@ -68,6 +69,8 @@
   }
 
   const saved = load();
+  let savedStats = {};
+  try { savedStats = JSON.parse(localStorage.getItem(STATS_KEY)) || {}; } catch {}
   const game = new G.Game(G.CONFIG, {
     stats: Object.assign(G.Game.emptyStats(), saved.stats || {}),
   });
@@ -119,6 +122,7 @@
         ...Party.spawnList(app.data.heroParty.members, T, 'hero', app.items, cfg),
         ...Party.spawnList(app.enemyParty.members, T, 'enemy', app.items, cfg),
       ], newBattle);
+      if (!newBattle) app.recorder.current = null; // Edit Mode re-placements aren't recorded
       app.runtime.restartTimer = 0;
       app.ui.hidePopup();
       app.ui.refresh(true);
@@ -131,25 +135,51 @@
       game.step(1 / game.config.sim.tickRate);
     },
 
+    saveStats() {
+      try { localStorage.setItem(STATS_KEY, JSON.stringify({ window: app.recorder.window, history: app.recorder.history })); } catch {}
+    },
+
     clearData() {
       Object.assign(game.stats, G.Game.emptyStats());
+      app.recorder.clear();
+      app.saveStats();
       app.ui.clearLog();
       app.save();
       app.ui.refresh(true);
     },
   };
 
+  app.recorder = new G.Stats.Recorder({ window: savedStats.window || 50, history: Array.isArray(savedStats.history) ? savedStats.history : [] });
+  app.recorder.trim();
+
   app.renderer = new G.Renderer(document.getElementById('room'), game);
   app.renderer.edit = app.edit;
   app.ui = new G.UI(app);
   app.editor = new G.Editor(app);
   app.itemsUI = new G.ItemsUI(app);
+  app.statsUI = new G.StatsUI(app);
   app.debug = new G.Debug(app);
   app.editMode = new G.EditMode(app);
   G.app = app; // handy from the browser console
 
   // ---- log + stats hooks --------------------------------------------------
   const log = (text, cls) => app.ui.addLog({ battle: game.state.battle, time: game.state.time, text, cls });
+  // Chart history
+  game.on((type, d) => {
+    const R = app.recorder, t = game.state.time;
+    switch (type) {
+      case 'battleStart': R.begin(game, { location: app.data.location.name, encounter: app.encounter.name, power: G.Party.cost(app.enemyParty.members, app.templates) }); break;
+      case 'hit': if (R.current) R.hit(d, t); break;
+      case 'miss': if (R.current) R.miss(d); break;
+      case 'down': case 'getUp': case 'stun': case 'disarm': if (R.current) R.effect(type, d, t); break;
+      case 'death': if (R.current) R.death(Object.assign({ time: t }, d)); break;
+      case 'empty': R.current = null; break;
+      case 'battleEnd':
+        if (R.current) { R.end(d.result, d.time); app.saveStats(); if (app.statsUI.visible()) app.statsUI.render(); }
+        break;
+    }
+  });
+
   const VERB = { slash: 'slashes', thrust: 'thrusts at', strike: 'strikes', shove: 'shoves', kick: 'kicks' };
   const where = (d) => (d.atk.kind === 'shove' ? d.target.name : `${d.target.name}'s ${(G.Combat.location(d.loc) || { label: d.loc }).label}`);
   game.on((type, d) => {

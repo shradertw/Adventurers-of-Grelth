@@ -36,7 +36,7 @@ Each attack targets one of 14 body locations (head, torso, left/right hand, fore
 
 - **Stance** (max 40 + 4 × Str): no effect until it hits 0. Then it's broken: the unit is down (×2 damage taken) until stance refills completely. Hits keep draining it, so heavy hitters can keep a unit down.
 - **Endurance**: stance regen = 4 × Endurance per second (× Experience); starts 2 s after the last stance hit, immediately while down.
-- **Grip** (max 100 + 10 × Str): hand/arm hits drain it; at 20 the unit is disarmed (fists) for 3 s, then re-grips at 60%.
+- **Grip** (max 100 + 10 × Str): hand/arm hits drain it (`meters.gripRef` sets how fast); at 20 the unit is disarmed (fists) for 3 s, then re-grips at 60%.
 - **Attacks** come from the weapon archetype (`CONFIG.archetypes`): slash / thrust / strike with range bands; plus shove and kick for everyone (`CONFIG.bodyAttacks`).
 - **Armor** protects only the zones in its `coverage`; `resist` adds to %DR per damage type (sharp / pierce / blunt).
 - **AI** scores each usable (attack, zone) by hit chance × value (damage + grip / stance / stun / slow / weaken effects) × personality `tendencies`, then picks by softmax (`CONFIG.ai.temperature`).
@@ -50,6 +50,13 @@ All constants live in `CONFIG.body`, `archetypes`, `bodyAttacks`, `combat`, `met
 - Gains: attacking with a weapon, being hit in armor, every exchange with an enemy, and kills (large). Rises forever, ever slower.
 - Heroes keep all progress after every battle, won or knocked out. Enemies use template values each encounter.
 - Constants: `CONFIG.experience`. Template `familiarity` sets starting xp; members store `progress`.
+
+## Stats charts
+The Stats tab records every finished battle (last N kept, default 50; stored under `grelth.stats.v1`, apart from the main save).
+- **Scope**: History (per battle across the window) or Battle (one battle).
+- **Group**: Parties (Party vs Enemies) or Units (heroes by name and enemy types in History; every unit in Battle).
+- **Chart**: Line, Bar, or Table. Tap the legend to show/hide series; hover or tap the chart for values.
+- **Stats**: damage dealt/taken/blocked, crits, kills, attacks, hits, misses, hit rate, knockdowns, stuns, disarms, time down, hits by location, attacks by type; History + Parties also has win rate (last 10) and battle length.
 
 ## Saves
 Saves store only fields changed from the base templates/items (data version 3), so base updates reach existing saves. Older saves are compared against `js/legacy.js` (the previous base values) to keep only real edits.
@@ -68,6 +75,9 @@ Saves store only fields changed from the base templates/items (data version 3), 
 | `js/ui.js` | Menu, tabs, swipe, end popup, Party/Enemies/Log/Stats tabs |
 | `js/editor.js` | Edit Party: members, templates, allowance/pool, Save/Import/Export |
 | `js/items.js` | Items tab: weapon/armor library |
+| `js/stats.js` | Battle recorder + chart series (no DOM) |
+| `js/charts.js` | Canvas line/bar chart with tooltip |
+| `js/statsui.js` | Stats tab controls, legend, table |
 | `js/debug.js` | Debug tab: controls, Edit Mode controls, auto-generated editor for every value |
 | `js/editmode.js` | Edit Mode: drag spawn points, Add/Edit/Remove taps, inspector |
 | `js/main.js` | Data + saving (localStorage), encounters, game loop, auto-restart, log hooks |
