@@ -47,12 +47,9 @@
         const room = Math.max(1, target.grip - m.disarmAt);
         value += V.grip * gripLoss * (1 + 2 * Math.min(1, gripLoss / room));
       }
-      if (stanceDmg) {
-        if (target.down) value += V.stance * Math.min(stanceDmg, target.stance + 1); // keep it down
-        else {
-          value += V.stance * stanceDmg * (1 + 2 * (1 - target.stance / target.maxStance));
-          if (stanceDmg >= target.stance) value += V.stance * target.maxStance * 0.5; // break stance
-        }
+      if (stanceDmg && !target.down) { // no stance damage while down
+        value += V.stance * stanceDmg * (1 + 2 * (1 - target.stance / target.maxStance));
+        if (stanceDmg >= target.stance) value += V.stance * target.maxStance * 0.5; // break stance
       }
       if (stun) value += V.stun * stun;
       if (z.slow) value += V.slow * z.slow * (target.slowMult > cfg.body.minSpeedMult ? 1 : 0);

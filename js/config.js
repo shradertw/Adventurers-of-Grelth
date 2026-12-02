@@ -190,7 +190,7 @@
       // Stance regen per second = endurance * stancePerEnd (x Experience).
       // Normally starts stanceRegenDelay after the last stance hit. At 0 the stance
       // is broken: the unit is down (x combat.downedDamage damage taken) and
-      // regenerates at once; hits keep draining it; it gets up when stance is full.
+      // regenerates at once; hits do no stance damage while down; it gets up when stance is full.
       stancePerEnd: 4, stanceRegenDelay: 2,
       gripRef: 7.5,                   // grip loss = zone.grip * (pre-zone raw damage / gripRef)
       gripBase: 100, gripStr: 10,     // max grip = gripBase + str * gripStr

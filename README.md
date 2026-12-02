@@ -40,7 +40,7 @@ Each attack targets one of 14 body locations (head, torso, left/right hand, fore
 | Thigh / shin | slows for the battle, stance damage |
 | Foot | slows more, heavy stance damage, hard to hit |
 
-- **Stance** (max 40 + 4 × Str): no effect until it hits 0. Then it's broken: the unit is down (×2 damage taken) until stance refills completely. Hits keep draining it, so heavy hitters can keep a unit down.
+- **Stance** (max 40 + 4 × Str): no effect until it hits 0. Then it's broken: the unit is down (×2 damage taken) until stance refills completely. Hits on a downed unit do no stance damage, so recovery isn't interrupted.
 - **Endurance**: stance regen = 4 × Endurance per second (× Experience); starts 2 s after the last stance hit, immediately while down.
 - **Grip** (max 100 + 10 × Str): hand/arm hits drain it (`meters.gripRef` sets how fast); at 20 the unit is disarmed (fists) for 3 s, then re-grips at 60%.
 - **Attacks** come from the weapon archetype (`CONFIG.archetypes`): slash / thrust / strike with range bands; plus shove and kick for everyone (`CONFIG.bodyAttacks`).
