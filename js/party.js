@@ -31,7 +31,7 @@
     moveSpeed: 12, radius: 3, shape: 'circle', color: '#888888', sprite: '', weapon: '',
     experience: 1, family: '', focus: 'optimal', focusMod: 'any',
   };
-  const FOCUS = ['optimal', 'healthiest', 'weakest', 'mostDangerous', 'leastDangerous', 'incapacitated'];
+  const FOCUS = ['optimal', 'lifetime', 'healthiest', 'weakest', 'mostDangerous', 'leastDangerous', 'incapacitated'];
   const MODS = ['any', 'physical', 'ranged'];
 
   const Party = {

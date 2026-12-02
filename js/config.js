@@ -236,7 +236,6 @@
 
     // Target choice (js/targeting.js).
     targeting: {
-      optimalTie: 0.1,   // Optimal: foes within 10% of the fastest kill count as tied; most dangerous wins
       stickiness: 0.1,   // keep the current target unless another is >10% better
     },
 

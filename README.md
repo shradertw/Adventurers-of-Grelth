@@ -54,12 +54,13 @@ All constants live in `CONFIG.body`, `archetypes`, `bodyAttacks`, `combat`, `met
 Each unit has a **Focus** and a **Mod** (template default; heroes override per member, also from their Party card).
 | Focus | Picks |
 |---|---|
-| Optimal | least time to kill; near-ties (10%) go to the most dangerous |
+| Optimal | highest DPS-to-us ÷ time-to-kill: removes the most incoming damage per second of effort (minimizes damage taken) |
+| Lifetime damage | highest DPS-to-us × time-to-kill: the most damage it would deal while alive |
 | Healthiest / Weakest | most / least current HP |
 | Most / Least dangerous | highest / lowest expected damage per second against this unit |
 | Incapacitated | down first, then stunned; none → Optimal |
 
-Mod **Physical / Ranged** filters candidates first (all foes if none match; no ranged archetypes yet). Focus is strict: distance only breaks ties. A target is kept unless another is >10% better; a unit stuck for 1 s still tries another foe. Constants: `CONFIG.targeting`.
+Mod **Physical / Ranged** filters candidates first (all foes if none match; no ranged archetypes yet). Focus is strict: distance only breaks ties. A target is kept unless another is >10% better; a unit stuck for 1 s still tries another foe. Constant: `CONFIG.targeting.stickiness`.
 
 ## Experience
 - **Experience (E)**, ~1.0, multiplies attack, defense, damage and stance recovery, speeds learning and sharpens AI choices. It grows with battles fought and kills: `E = base + 0.03 × ln(1 + battleXp / 30)`.

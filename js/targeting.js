@@ -1,9 +1,11 @@
 // Target choice by focus. No DOM.
 //
-// focus: optimal | healthiest | weakest | mostDangerous | leastDangerous | incapacitated
+// focus: optimal | lifetime | healthiest | weakest | mostDangerous | leastDangerous | incapacitated
 // focusMod: any | physical | ranged  (filters candidates first; all foes if none match)
 //
-// optimal        = least time to kill; among foes within optimalTie of that, the most dangerous
+// optimal        = highest (its DPS to us / our time to kill it): removes the most incoming
+//                  damage per second of effort (Smith's rule; minimizes total damage taken)
+// lifetime       = highest (its DPS to us x our time to kill it): most damage it would deal while alive
 // healthiest     = most current HP          weakest = least current HP
 // most/least dangerous = expected damage per second that foe deals to this unit
 // incapacitated  = down first, then stunned; none -> optimal
@@ -14,8 +16,8 @@
   const Combat = () => req('combat.js', 'Combat');
   const Exp = () => req('experience.js', 'Exp');
 
-  const FOCUS = ['optimal', 'healthiest', 'weakest', 'mostDangerous', 'leastDangerous', 'incapacitated'];
-  const FOCUS_LABELS = { optimal: 'Optimal', healthiest: 'Healthiest', weakest: 'Weakest', mostDangerous: 'Most dangerous', leastDangerous: 'Least dangerous', incapacitated: 'Incapacitated' };
+  const FOCUS = ['optimal', 'lifetime', 'healthiest', 'weakest', 'mostDangerous', 'leastDangerous', 'incapacitated'];
+  const FOCUS_LABELS = { optimal: 'Optimal', lifetime: 'Lifetime damage', healthiest: 'Healthiest', weakest: 'Weakest', mostDangerous: 'Most dangerous', leastDangerous: 'Least dangerous', incapacitated: 'Incapacitated' };
   const MODS = ['any', 'physical', 'ranged'];
   const MOD_LABELS = { any: 'Any', physical: 'Physical', ranged: 'Ranged' };
 
@@ -52,7 +54,8 @@
         case 'weakest': return f.hp;
         case 'mostDangerous': return -Targeting.dps(f, u, cfg);
         case 'leastDangerous': return Targeting.dps(f, u, cfg);
-        default: return Targeting.ttk(u, f, cfg);
+        case 'lifetime': return -Targeting.dps(f, u, cfg) * Targeting.ttk(u, f, cfg);
+        default: return -Targeting.dps(f, u, cfg) / Targeting.ttk(u, f, cfg); // optimal
       }
     },
 
@@ -86,27 +89,12 @@
       }
 
       const scored = cands.map((f) => ({ f, s: Targeting.score(u, f, focus, cfg), g: gap(f) }));
-      let best;
-      if (focus === 'optimal') {
-        // Least time to kill; near-ties go to the most dangerous.
-        const min = Math.min(...scored.map((o) => o.s));
-        const pool = scored.filter((o) => o.s <= min * (1 + t.optimalTie));
-        for (const o of pool) o.d = Targeting.dps(o.f, u, cfg);
-        pool.sort((a, b) => b.d - a.d || a.g - b.g);
-        best = pool[0];
-        if (current) {
-          const c = scored.find((o) => o.f === current);
-          if (c && c.s <= min * (1 + t.stickiness)) return current;
-        }
-        return best.f;
-      }
       scored.sort((a, b) => a.s - b.s || a.g - b.g);
-      best = scored[0];
+      const best = scored[0];
       if (current) {
+        // Keep current unless the best is clearly (stickiness) better.
         const c = scored.find((o) => o.f === current);
-        // Keep current unless the best is clearly better.
-        const margin = Math.max(Math.abs(best.s), 1) * t.stickiness;
-        if (c && c.s <= best.s + margin) return current;
+        if (c && c.s <= best.s + Math.abs(best.s) * t.stickiness) return current;
       }
       return best.f;
     },
