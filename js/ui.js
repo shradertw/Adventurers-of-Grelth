@@ -202,6 +202,8 @@
         set('slow', `${Math.round(u.slowMult * 100)}%`);
         set('weak', `${Math.round(u.damageMult * 100)}%`);
         set('last', u.lastAttack || '–');
+        const tg = u.alive && u.targetId ? app.game.unitById(u.targetId) : null;
+        set('target', tg ? tg.name : '–');
         if (G.Exp && u.famXp) set('famw', (+G.Exp.weaponM(u, app.game.config).toFixed(3)).toString());
         set('kills', u.kills);
         set('dealt', u.damageDealt);
@@ -260,7 +262,9 @@
           h('div', { class: 'bar' }, h('span', { 'data-v': 'hpbar' })),
           h('div', { class: 'card-line muted' }, h('span', { 'data-v': 'hp' }), ` · ${weaponLine} · DR ${u.drFlat}/${pct(u.drPct)}`)),
         h('div', { class: 'card-body' },
+          this.focusRow(u),
           kv([
+            ['Target', '', 'target'],
             ['Stance', '', 'stance'], ['Grip', '', 'grip'],
             ['Speed', '', 'slow'], ['Damage', '', 'weak'],
             ['Str', u.strength], ['Dex', u.dexterity], ['End', `${u.endurance} · ${+(u.stanceRegen * (u.E || 1)).toFixed(1)}/s`],
@@ -272,6 +276,29 @@
       card.dataset.uid = u.id;
       card.style.borderLeftColor = u.color;
       return card;
+    }
+
+    // Focus: heroes get dropdowns (saved on the member, applied now); enemies show text.
+    focusRow(u) {
+      const h = G.h, T = G.Targeting, app = this.app;
+      if (u.team !== 'hero') {
+        return h('div', { class: 'focus-row muted' }, `Focus ${T.FOCUS_LABELS[u.focus] || 'Optimal'}${u.focusMod && u.focusMod !== 'any' ? ' · ' + T.MOD_LABELS[u.focusMod] : ''}`);
+      }
+      const m = app.data.heroParty.members.find((x) => x.uid === u.memberUid);
+      const sel = (key, list, labels) => {
+        const el = h('select', {}, list.map((o) => h('option', { value: o, selected: o === (u[key] || list[0]) }, labels[o])));
+        el.addEventListener('change', () => {
+          u[key] = el.value;
+          if (m) {
+            const base = (app.templates[m.template] || {})[key];
+            if (el.value === base) delete m.overrides[key]; else m.overrides[key] = el.value;
+            app.save();
+          }
+        });
+        return el;
+      };
+      return h('div', { class: 'focus-row' }, h('span', { class: 'muted' }, 'Focus'),
+        sel('focus', T.FOCUS, T.FOCUS_LABELS), sel('focusMod', T.MODS, T.MOD_LABELS));
     }
 
     // Experience + familiarity multipliers (m; 1.0 = fully trained).

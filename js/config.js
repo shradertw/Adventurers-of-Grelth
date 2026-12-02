@@ -10,6 +10,7 @@
     // Base unit templates. Edited/saved/imported copies live in the save data;
     // these are the defaults (and what "Reset" restores).
     // cost: power cost. weapon: item id. armor: item id per slot ('' = none).
+    // focus / focusMod: who to attack (see targeting). Heroes can override per member.
     // endurance: stance recovery (see meters.stancePerEnd).
     // experience: base Experience (see experience block). family: creature family.
     // familiarity: starting xp per weapon archetype / armor material / enemy template / family
@@ -24,6 +25,7 @@
         shape: 'circle', color: '#4fa3ff', sprite: '',
         weapon: 'short-sword',
         armor: { head: 'leather-cap', torso: 'leather-torso', arms: '', hands: 'leather-gloves', legs: 'leather-pants', feet: 'leather-boots' },
+        focus: 'optimal', focusMod: 'any',
         experience: 1, family: 'human',
         familiarity: { weapon: { sword: 9700 }, material: { leather: 9700 }, enemy: {}, family: {} },
         tendencies: { head: 1, torso: 1, arms: 1, hands: 1, legs: 1, feet: 1, slash: 1, thrust: 1, strike: 1, shove: 1, kick: 1 },
@@ -34,6 +36,7 @@
         shape: 'circle', color: '#8a6a4a', sprite: '',
         weapon: 'teeth',
         armor: { head: '', torso: '', arms: '', hands: '', legs: '', feet: '' },
+        focus: 'optimal', focusMod: 'any',
         experience: 1, family: 'beast',
         familiarity: { weapon: { bite: 9700 }, material: {}, enemy: {}, family: {} },
         tendencies: { head: 0.5, torso: 0.8, arms: 1, hands: 1.2, legs: 1.4, feet: 1.4, slash: 1, thrust: 1, strike: 1, shove: 0.2, kick: 0.2 },
@@ -44,6 +47,7 @@
         shape: 'square', color: '#c86be0', sprite: '',
         weapon: 'claws',
         armor: { head: '', torso: '', arms: '', hands: '', legs: '', feet: '' },
+        focus: 'optimal', focusMod: 'any',
         experience: 1, family: 'demon',
         familiarity: { weapon: { claws: 9700 }, material: {}, enemy: {}, family: {} },
         tendencies: { head: 0.6, torso: 0.9, arms: 1.1, hands: 1.3, legs: 1.3, feet: 1, slash: 1, thrust: 1, strike: 1, shove: 0.4, kick: 0.6 },
@@ -54,6 +58,7 @@
         shape: 'square', color: '#e05555', sprite: '',
         weapon: 'hand-axe',
         armor: { head: '', torso: 'leather-torso', arms: '', hands: '', legs: 'leather-pants', feet: 'leather-boots' },
+        focus: 'optimal', focusMod: 'any',
         experience: 1, family: 'goblinoid',
         familiarity: { weapon: { axe: 9700 }, material: { leather: 9700 }, enemy: {}, family: {} },
         tendencies: { head: 1.1, torso: 1.2, arms: 1, hands: 0.8, legs: 1, feet: 0.9, slash: 1, thrust: 1, strike: 1, shove: 1, kick: 1 },
@@ -64,6 +69,7 @@
         shape: 'square', color: '#7a9a3a', sprite: '',
         weapon: 'log',
         armor: { head: '', torso: 'cloth-shirt', arms: '', hands: '', legs: 'cloth-pants', feet: '' },
+        focus: 'optimal', focusMod: 'any',
         experience: 1, family: 'giant',
         familiarity: { weapon: { club: 9700 }, material: { cloth: 9700 }, enemy: {}, family: {} },
         tendencies: { head: 1.3, torso: 1.1, arms: 0.8, hands: 0.5, legs: 0.9, feet: 0.5, slash: 1, thrust: 1, strike: 1, shove: 1.5, kick: 0.8 },
@@ -118,6 +124,7 @@
     // Attacks per weapon archetype. power: x weapon damage. av: + attack.
     // range: [min, max] x weapon range. speed: x attack cooldown. stance: x stance damage.
     // stun: x stun on head hits. dtype: sharp | pierce | blunt.
+    // An archetype with ranged: true makes its wielder "Ranged" for focus modifiers (none yet).
     archetypes: {
       sword: {
         slash: { dtype: 'sharp', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 0.6, stun: 1 },
@@ -225,6 +232,12 @@
         battleKill: 2,      // expXp per kill
       },
       misjudge: 0.4,        // AI value noise, shrinks as E x enemy familiarity grows
+    },
+
+    // Target choice (js/targeting.js).
+    targeting: {
+      optimalTie: 0.1,   // Optimal: foes within 10% of the fastest kill count as tied; most dangerous wins
+      stickiness: 0.1,   // keep the current target unless another is >10% better
     },
 
     // Attack choice. score = hit chance * value * tendencies; pick by softmax.

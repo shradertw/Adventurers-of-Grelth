@@ -331,3 +331,6 @@ details.sub.tend { margin-top: 8px; }
 .stats-foot { align-items: center; gap: 8px; font-size: 13px; }
 .stats-foot input { width: 64px; }
 details.totals { margin-top: 12px; }
+
+.focus-row { display: flex; align-items: center; gap: 6px; margin: 8px 0 4px; font-size: 13px; }
+.focus-row select { width: auto; font-size: 13px; padding: 3px 5px; }

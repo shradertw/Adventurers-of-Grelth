@@ -50,6 +50,17 @@ Each attack targets one of 14 body locations (head, torso, left/right hand, fore
 
 All constants live in `CONFIG.body`, `archetypes`, `bodyAttacks`, `combat`, `meters`, `ai`.
 
+## Targeting
+Each unit has a **Focus** and a **Mod** (template default; heroes override per member, also from their Party card).
+| Focus | Picks |
+|---|---|
+| Optimal | least time to kill; near-ties (10%) go to the most dangerous |
+| Healthiest / Weakest | most / least current HP |
+| Most / Least dangerous | highest / lowest expected damage per second against this unit |
+| Incapacitated | down first, then stunned; none → Optimal |
+
+Mod **Physical / Ranged** filters candidates first (all foes if none match; no ranged archetypes yet). Focus is strict: distance only breaks ties. A target is kept unless another is >10% better; a unit stuck for 1 s still tries another foe. Constants: `CONFIG.targeting`.
+
 ## Experience
 - **Experience (E)**, ~1.0, multiplies attack, defense, damage and stance recovery, speeds learning and sharpens AI choices. It grows with battles fought and kills: `E = base + 0.03 × ln(1 + battleXp / 30)`.
 - **Familiarity** per weapon archetype, armor material, enemy template and creature family, stored as xp: `m = 0.5 + 0.12 × ln(1 + xp × E / 150)` (9700 xp ≈ 1.0, fully trained). Counts as `m ^ 0.25`. Enemy familiarity uses template xp + 0.5 × family xp.
@@ -72,6 +83,7 @@ Saves store only fields changed from the base templates/items (data version 3), 
 |---|---|
 | `js/config.js` | Tunable values: room, base unit + item templates, combat constants, defaults, formation, sim, fx |
 | `js/combat.js` | Body locations, attack lists, hit/damage formulas, item sanitize/export (no DOM) |
+| `js/targeting.js` | Target choice by focus (no DOM) |
 | `js/ai.js` | Attack + location choice (no DOM) |
 | `js/experience.js` | Experience, familiarity, learning (no DOM) |
 | `js/legacy.js` | Old base values for migrating pre-v3 saves |

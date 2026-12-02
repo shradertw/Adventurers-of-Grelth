@@ -5,7 +5,7 @@
   const LABELS = {
     name: 'Name', color: 'Color', shape: 'Shape', sprite: 'Sprite', team: 'Team', cost: 'Cost',
     maxHp: 'HP', strength: 'Str', dexterity: 'Dex', endurance: 'End', dodge: 'Dodge', moveSpeed: 'Speed', radius: 'Size',
-    experience: 'Exp', family: 'Family',
+    experience: 'Exp', family: 'Family', focus: 'Focus', focusMod: 'Mod',
     weapon: 'Weapon', head: 'Head', torso: 'Torso', arms: 'Arms', hands: 'Hands', legs: 'Legs', feet: 'Feet',
   };
   const pct = (v) => Math.round(v * 100) + '%';
@@ -280,6 +280,9 @@
           input = h('select', {}, ['circle', 'square'].map((s) => h('option', { value: s, selected: s === v }, s)));
         } else if (k === 'team') {
           input = h('select', {}, ['hero', 'enemy'].map((s) => h('option', { value: s, selected: s === v }, s)));
+        } else if (k === 'focus' || k === 'focusMod') {
+          const T = G.Targeting, list = k === 'focus' ? T.FOCUS : T.MODS, lab = k === 'focus' ? T.FOCUS_LABELS : T.MOD_LABELS;
+          input = h('select', {}, list.map((o) => h('option', { value: o, selected: o === v }, lab[o])));
         } else if (k === 'weapon') {
           input = this.itemSelect((it) => it.kind === 'weapon', v);
         } else if (k === 'color') {
