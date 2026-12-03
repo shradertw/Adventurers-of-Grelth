@@ -287,7 +287,7 @@
     },
 
     // Chests: size in world units; the opener opens one on touch (within touchPad) once enemies are dead.
-    // Items fly out in an arc and land nearby; heroes pick them up on touch.
+    // Items fly out in an arc and land nearby; heroes grab them from grabRange and pull them in.
     loot: {
       chestWidth: 6,
       chestHeight: 4,
@@ -298,7 +298,10 @@
       dropTime: 0.4,       // seconds in the air
       dropHeight: 8,       // arc peak height (visual)
       dropStagger: 0.08,   // seconds between items leaving the chest
-      pickupTime: 0.05,    // seconds a hero stops after picking up an item
+      grabRange: 3,        // a hero starts a grab this far from an item (from its body's edge)
+      grabTime: 0.2,       // seconds the item takes to arc into the hero
+      grabHeight: 1.5,     // grab arc peak height (visual)
+      pickupTime: 0.2,     // seconds a hero stays stopped after the item arrives
     },
 
     // Auto spawn layout: centered rows, highest cost in the back line.
