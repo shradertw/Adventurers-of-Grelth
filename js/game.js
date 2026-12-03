@@ -80,6 +80,13 @@
 
       if (rooms) this.roomDefs = rooms.slice(0, 1);
       this.rooms = this.roomDefs.map((r) => ({ name: r.name || 'Room', cleared: false }));
+      // Quality deck: one of each tier, shuffled, when the room spreads quality.
+      this.qualityDeck = [];
+      if (this.roomDefs[0] && this.roomDefs[0].qualitySpread) {
+        const d = this.config.rarity.tiers.map((_, i) => i);
+        for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
+        this.qualityDeck = d;
+      }
       if (newBattle || !this.chestsRolled) this.rollChests();
       else for (const c of this.chests) { c.open = false; c.openedBy = ''; c.openerId = 0; }
 
@@ -163,7 +170,8 @@
     rollQuality(weights) {
       const R = this.config.rarity, n = R.tiers.length;
       let tier = 1;
-      if (weights && weights.length) {
+      if (this.qualityDeck && this.qualityDeck.length) tier = this.qualityDeck.pop();
+      else if (weights && weights.length) {
         const w = R.tiers.map((_, i) => Math.max(0, +weights[i] || 0));
         const sum = w.reduce((a, b) => a + b, 0);
         if (sum > 0) {
@@ -172,7 +180,9 @@
         }
       }
       const prefix = tier === 0 ? R.negativePrefixes[Math.floor(this.rng() * R.negativePrefixes.length)] : '';
-      return { tier, prefix, bonuses: tier === 0 ? -1 : tier - 1 };
+      const bonuses = tier === 0 ? -1 : tier - 1;
+      const names = Array.from({ length: Math.max(0, bonuses) }, (_, i) => `${R.bonusName} ${i + 1}`);
+      return { tier, prefix, bonuses, names };
     }
 
     // Loot inventory key: stacks by item, tier and prefix. Plain item ids (old saves) = White.
@@ -467,7 +477,7 @@
           if (tx === x && ty === y && !this.chests.some((o) => Game.boxDist({ x: tx, y: ty }, o) < 1)) break;
         }
         this.floor.push({
-          ...(() => { const q = this.rollQuality(c.rarityWeights); const base = lib[itemId] ? lib[itemId].name : itemId; return { tier: q.tier, prefix: q.prefix, bonuses: q.bonuses, name: q.prefix ? q.prefix + ' ' + base : base }; })(),
+          ...(() => { const q = this.rollQuality(c.rarityWeights); const base = lib[itemId] ? lib[itemId].name : itemId; return { tier: q.tier, prefix: q.prefix, bonuses: q.bonuses, bonusNames: q.names, name: q.prefix ? q.prefix + ' ' + base : base }; })(),
           id: this.nextItemId++, itemId, ranged: !!(lib[itemId] && lib[itemId].ranged), trail: [], bt: 0,
           sx: c.x, sy: c.y - c.h / 2, x: c.x, y: c.y, tx, ty,
           t: -i * L.dropStagger, dur: L.dropTime, z: 0, spin: this.rng() * Math.PI, landed: false, grabBy: 0, gx: 0, gy: 0, gt: 0,
