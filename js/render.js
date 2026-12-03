@@ -78,7 +78,29 @@
 
     // Dropped item: shadow on the floor, glyph raised by its arc height. Silver = melee, brown = ranged.
     floorItem(f) {
-      const ctx = this.ctx;
+      const ctx = this.ctx, R = this.game.config.rarity;
+      const color = (R.tiers[f.tier == null ? 1 : f.tier] || R.tiers[1]).color;
+      // Trail while in the air; glow once resting on the floor.
+      if (f.trail && f.trail.length > 1) {
+        ctx.lineCap = 'round';
+        for (let i = 1; i < f.trail.length; i++) {
+          const a = f.trail[i - 1], b = f.trail[i], k = i / f.trail.length;
+          ctx.globalAlpha = 0.8 * k;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 0.4 + 0.9 * k;
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        ctx.lineCap = 'butt';
+      }
+      if (f.landed && !f.grabBy) {
+        const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, R.glow);
+        g.addColorStop(0, color + 'cc');
+        g.addColorStop(0.45, color + '66');
+        g.addColorStop(1, color + '00');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(f.x, f.y, R.glow, 0, Math.PI * 2); ctx.fill();
+      }
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.beginPath(); ctx.ellipse(f.x, f.y + 0.3, 1.3, 0.55, 0, 0, Math.PI * 2); ctx.fill();
       const gy = f.y - f.z, a = f.landed && !f.grabBy ? f.spin % Math.PI : f.spin;

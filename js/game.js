@@ -154,8 +154,32 @@
         this.chests.push({
           id: `${ri}-${ci}`, room: ri, name: c.name || 'Chest', contents: c.contents || '',
           x: +c.x || 0, y: +c.y || 0, w: L.chestWidth, h: L.chestHeight, open: false, openedBy: '', openerId: 0,
+          rarityWeights: Array.isArray(c.rarityWeights) ? c.rarityWeights.slice() : null,
         });
       }));
+    }
+
+    // Quality roll: tier index by weight (no weights = White). Tier 0 gets a negative prefix.
+    rollQuality(weights) {
+      const R = this.config.rarity, n = R.tiers.length;
+      let tier = 1;
+      if (weights && weights.length) {
+        const w = R.tiers.map((_, i) => Math.max(0, +weights[i] || 0));
+        const sum = w.reduce((a, b) => a + b, 0);
+        if (sum > 0) {
+          let r = this.rng() * sum;
+          for (tier = 0; tier < n - 1; tier++) { r -= w[tier]; if (r < 0) break; }
+        }
+      }
+      const prefix = tier === 0 ? R.negativePrefixes[Math.floor(this.rng() * R.negativePrefixes.length)] : '';
+      return { tier, prefix, bonuses: tier === 0 ? -1 : tier - 1 };
+    }
+
+    // Loot inventory key: stacks by item, tier and prefix. Plain item ids (old saves) = White.
+    static lootKey(itemId, tier, prefix) { return `${itemId}|${tier}|${prefix || ''}`; }
+    static parseLootKey(key) {
+      const [itemId, tier, prefix] = String(key).split('|');
+      return { itemId, tier: tier == null ? 1 : +tier || 0, prefix: prefix || '' };
     }
 
     // Item ids a chest holds: every melee or ranged weapon (natural weapons excluded).
@@ -443,7 +467,8 @@
           if (tx === x && ty === y && !this.chests.some((o) => Game.boxDist({ x: tx, y: ty }, o) < 1)) break;
         }
         this.floor.push({
-          id: this.nextItemId++, itemId, ranged: !!(lib[itemId] && lib[itemId].ranged), name: lib[itemId] ? lib[itemId].name : itemId,
+          ...(() => { const q = this.rollQuality(c.rarityWeights); const base = lib[itemId] ? lib[itemId].name : itemId; return { tier: q.tier, prefix: q.prefix, bonuses: q.bonuses, name: q.prefix ? q.prefix + ' ' + base : base }; })(),
+          id: this.nextItemId++, itemId, ranged: !!(lib[itemId] && lib[itemId].ranged), trail: [], bt: 0,
           sx: c.x, sy: c.y - c.h / 2, x: c.x, y: c.y, tx, ty,
           t: -i * L.dropStagger, dur: L.dropTime, z: 0, spin: this.rng() * Math.PI, landed: false, grabBy: 0, gx: 0, gy: 0, gt: 0,
         });
@@ -472,26 +497,41 @@
           f.y = f.gy + (u.y - f.gy) * k;
           f.z = 4 * L.grabHeight * k * (1 - k);
           f.spin += dt * 12;
+          this.trailPoint(f);
           if (k >= 1) this.pickUp(u, f);
           continue;
         }
-        if (f.landed) continue;
+        if (f.landed) { if (f.trail && f.trail.length) f.trail.shift(); continue; }
         f.t += dt;
         if (f.t < 0) continue;
-        const k = Math.min(1, f.t / f.dur);
-        f.x = f.sx + (f.tx - f.sx) * k;
-        f.y = f.sy + (f.ty - f.sy) * k;
-        f.z = 4 * L.dropHeight * k * (1 - k);
-        f.spin += dt * 9;
-        if (k >= 1) { f.landed = true; f.z = 0; }
+        if (f.t < f.dur) {
+          const k = f.t / f.dur;
+          f.x = f.sx + (f.tx - f.sx) * k;
+          f.y = f.sy + (f.ty - f.sy) * k;
+          f.z = 4 * L.dropHeight * k * (1 - k);
+          f.spin += dt * 9;
+        } else {
+          // Landing hop, then rest.
+          f.x = f.tx; f.y = f.ty;
+          const k = Math.min(1, (f.t - f.dur) / L.bounceTime);
+          f.z = 4 * L.bounceHeight * k * (1 - k);
+          f.spin += dt * 4;
+          if (k >= 1) { f.landed = true; f.z = 0; }
+        }
+        this.trailPoint(f);
       }
+    }
+
+    trailPoint(f) {
+      (f.trail = f.trail || []).push({ x: f.x, y: f.y - f.z });
+      if (f.trail.length > this.config.rarity.trailLength) f.trail.shift();
     }
 
     pickUp(u, f) {
       this.floor = this.floor.filter((x) => x !== f);
       u.grabId = 0;
       u.pickupTime = this.config.loot.pickupTime;
-      this.emit('pickup', { unit: u, itemId: f.itemId, name: f.name });
+      this.emit('pickup', { unit: u, itemId: f.itemId, name: f.name, tier: f.tier, prefix: f.prefix });
       this.checkEnd();
     }
 

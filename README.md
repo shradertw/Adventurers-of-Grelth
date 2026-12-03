@@ -27,6 +27,14 @@ Live on GitHub Pages from `main`.
 - Picked-up items go to that hero's **Loot** (card section, saved on the member). The Party tab **Stash** shows the total across members. **Reset Loot** on the Debug tab empties every member's loot.
 - Chest size, touch distance, and drop arc: `CONFIG.loot`.
 
+## Item quality
+- Each item dropped from a chest rolls a quality tier, lowest to highest: Grey, White, Green, Blue, Yellow, Orange, Purple, Pink, Crimson, Cyan, Gold.
+- Grey = negative: one random prefix (Broken, Worn, Damaged, Rusty, Cracked, Chipped, Dull, Bent). White = no bonuses. Each bonus moves one tier up (Gold = 9). Negative and positive never mix. Bonuses have no stat effects yet.
+- Odds per chest: `rarityWeights` (one weight per tier). The test room uses an even spread.
+- Items leave a trail in their tier color while flying or being pulled in, hop once on landing, and glow on the floor.
+- Loot stacks by name + tier (`itemId|tier|prefix`), each line with a color swatch. Loot from before quality counts as White.
+- Colors and prefixes: `CONFIG.rarity`.
+
 ## Camera
 - At zoom 1, 100 world units fit the screen's shorter side (`CONFIG.camera.fitUnits`).
 - If the room fits on screen at the current zoom, the camera centers on it; otherwise it glides to the center of the standing heroes (all heroes if none are standing).

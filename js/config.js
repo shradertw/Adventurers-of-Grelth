@@ -276,11 +276,12 @@
         encounters: [{ name: 'Encounter 1', allowance: 10, pool: ['rat', 'imp', 'grunt', 'ogre'] }],
         // Goal: clear every room and open every chest. Each chest spawns with its chance (0-1).
         // contents: 'melee' or 'ranged' = every item of that kind when opened.
+        // rarityWeights: chance weight per quality tier (Grey..Gold); equal = even spread for testing.
         rooms: [{
           name: 'Room 1',
           chests: [
-            { name: 'Melee Chest', contents: 'melee', x: 8, y: 6, chance: 1 },
-            { name: 'Ranged Chest', contents: 'ranged', x: 92, y: 6, chance: 1 },
+            { name: 'Melee Chest', contents: 'melee', x: 8, y: 6, chance: 1, rarityWeights: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] },
+            { name: 'Ranged Chest', contents: 'ranged', x: 92, y: 6, chance: 1, rarityWeights: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] },
           ],
         }],
       },
@@ -298,10 +299,33 @@
       dropTime: 0.4,       // seconds in the air
       dropHeight: 8,       // arc peak height (visual)
       dropStagger: 0.08,   // seconds between items leaving the chest
+      bounceHeight: 0.8,   // landing hop height (visual)
+      bounceTime: 0.15,    // landing hop duration
       grabRange: 3,        // a hero starts a grab this far from an item (from its body's edge)
       grabTime: 0.2,       // seconds the item takes to arc into the hero
       grabHeight: 1.5,     // grab arc peak height (visual)
       pickupTime: 0.2,     // seconds a hero stays stopped after the item arrives
+    },
+
+    // Item quality. Tier 0 = negative (one random prefix); tier 1 = no bonuses;
+    // each bonus moves one tier up (max 9 bonuses). Bonuses have no stat effects yet.
+    rarity: {
+      tiers: [
+        { name: 'Grey', color: '#8c8c8c' },
+        { name: 'White', color: '#f2f2f2' },
+        { name: 'Green', color: '#45c25a' },
+        { name: 'Blue', color: '#3d8bfd' },
+        { name: 'Yellow', color: '#f2dc3a' },
+        { name: 'Orange', color: '#ff9634' },
+        { name: 'Purple', color: '#a45cf0' },
+        { name: 'Pink', color: '#ff6fbf' },
+        { name: 'Crimson', color: '#c8102e' },
+        { name: 'Cyan', color: '#2fe3ee' },
+        { name: 'Gold', color: '#e6b422' },
+      ],
+      negativePrefixes: ['Broken', 'Worn', 'Damaged', 'Rusty', 'Cracked', 'Chipped', 'Dull', 'Bent'],
+      trailLength: 8,      // trail points kept while an item flies
+      glow: 2.2,           // floor glow radius
     },
 
     // Auto spawn layout: centered rows, highest cost in the back line.
