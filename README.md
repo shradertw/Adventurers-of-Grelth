@@ -20,7 +20,7 @@ Live on GitHub Pages from `main`.
 - Chests are solid; projectiles fly over them.
 - Once every enemy is dead, each closed chest gets its own opener: the closest free standing hero, closest pairs first. Extra chests go to the next hero that comes free. An opener that can't act is replaced.
 - Opened chests throw their items out one at a time in an arc; they land 4–10 units away, toward the room's center.
-- Each hero walks to its nearest unclaimed landed item, claims it, and picks it up on touch, stopping for `pickupTime` (0.05 s). Allies pass through each other while looting.
+- The floor comes first: while items are out, every hero heads for its nearest landed item, and chests wait. Within `grabRange` (3) of an item, a hero stops and grabs it; the item arcs in over `grabTime` (0.2 s) and the hero stays put another `pickupTime` (0.2 s). First grab wins; a grabber that can't act drops the item. Allies pass through each other while looting.
 - Victory comes when every chest is open and the floor is empty. With no chests, victory comes on the last kill.
 - `contents: 'melee'` = every melee weapon (Teeth and Claws excluded); `'ranged'` = every ranged weapon, read from the Items library when opened.
 - Picked-up items go to that hero's **Loot** (card section, saved on the member). The Party tab **Stash** shows the total across members. **Reset Loot** on the Debug tab empties every member's loot.

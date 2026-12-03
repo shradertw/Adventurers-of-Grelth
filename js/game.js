@@ -35,7 +35,7 @@
       this.roomDefs = [];  // location rooms (only the first is played until room travel exists)
       this.rooms = [];     // { name, cleared }
       this.chests = [];    // { id, room, name, contents, x, y, w, h, open, openedBy }
-      this.floor = [];     // dropped items: { id, itemId, ranged, sx, sy, x, y, tx, ty, t, dur, z, spin, landed, claimBy }
+      this.floor = [];     // dropped items: { id, itemId, ranged, sx, sy, x, y, tx, ty, t, dur, z, spin, landed, grabBy, gx, gy, gt }
       this.itemLib = null; // item library for chest contents (defaults to config.itemTemplates)
       this.nextItemId = 1;
     }
@@ -127,7 +127,7 @@
         vx: 0, vy: 0,       // knockback
         wantsSpace: false,
         stuckTime: 0, lastGap: Infinity, avoidId: 0, avoidTime: 0,
-        claimId: 0,         // floor item this hero is walking to
+        grabId: 0,          // floor item this hero is pulling in
         pickupTime: 0,      // seconds left paused after a pickup
         kills: 0,
         damageDealt: 0,
@@ -336,54 +336,49 @@
         free.forEach((u, a) => open.forEach((c, b) => { const d = Game.boxDist(u, c); if (d < bd) { bd = d; bu = a; bc = b; } }));
         const u = free.splice(bu, 1)[0], c = open.splice(bc, 1)[0];
         c.openerId = u.id;
-        this.releaseClaim(u);
         this.emit('opener', { unit: u, chest: c });
       }
     }
 
-    releaseClaim(u) {
-      const f = this.floor.find((x) => x.id === u.claimId);
-      if (f && f.claimBy === u.id) f.claimBy = 0;
-      u.claimId = 0;
-    }
-
-    // After the fight: each chest's opener opens it; everyone else (and openers
-    // once done) picks up the nearest unclaimed item on the floor.
+    // After the fight: the floor comes first. Every hero heads for the nearest landed
+    // item and grabs it from grabRange; first grab wins. With the floor clear, each
+    // chest's opener opens it.
     loot(u, dt) {
+      if (u.grabId) { u.action = 'grabbing'; return; }
       if (u.pickupTime > 0) { u.pickupTime = Math.max(0, u.pickupTime - dt); u.action = 'picking up'; return; }
       this.assignOpeners();
-      const pad = this.config.loot.touchPad;
-      const chest = this.chests.find((c) => !c.open && c.openerId === u.id);
-      if (chest) {
-        const bd = Game.boxDist(u, chest);
-        if (bd <= u.radius + pad) { this.openChest(u, chest); return; }
-        u.action = 'opening';
-        this.walk(u, chest.x, chest.y, bd - u.radius, dt);
-        return;
-      }
-      // Keep a valid claim; otherwise claim the nearest free landed item.
-      let item = this.floor.find((f) => f.id === u.claimId && f.claimBy === u.id);
-      if (!item) {
-        u.claimId = 0;
-        let bd = Infinity;
+      const L = this.config.loot;
+      // Floor first: nearest free landed item; every hero may chase it, first to grab wins.
+      if (this.floor.some((f) => !f.grabBy)) {
+        let item = null, bd = Infinity;
         for (const f of this.floor) {
-          if (!f.landed || !this.claimFree(f)) continue;
+          if (!f.landed || f.grabBy) continue;
           const d = dist(u, f);
           if (d < bd) { bd = d; item = f; }
         }
-        if (item) { item.claimBy = u.id; u.claimId = item.id; }
+        if (!item) { u.action = 'idle'; return; } // items still in the air
+        if (bd - u.radius <= L.grabRange) { this.grab(u, item); return; }
+        u.action = 'looting';
+        this.walk(u, item.x, item.y, bd - u.radius - L.grabRange, dt);
+        return;
       }
-      if (!item) { u.action = 'idle'; return; }
-      const d = dist(u, item);
-      if (d <= u.radius + pad) { this.pickUp(u, item); return; }
-      u.action = 'looting';
-      this.walk(u, item.x, item.y, d - u.radius, dt);
+      const chest = this.chests.find((c) => !c.open && c.openerId === u.id);
+      if (chest) {
+        const cd = Game.boxDist(u, chest);
+        if (cd <= u.radius + L.touchPad) { this.openChest(u, chest); return; }
+        u.action = 'opening';
+        this.walk(u, chest.x, chest.y, cd - u.radius, dt);
+        return;
+      }
+      u.action = 'idle';
     }
 
-    claimFree(f) {
-      if (!f.claimBy) return true;
-      const c = this.unitById(f.claimBy);
-      return !c || !this.standing(c) || c.claimId !== f.id;
+    // Start pulling an item in; it's locked to this hero.
+    grab(u, f) {
+      f.grabBy = u.id;
+      f.gx = f.x; f.gy = f.y; f.gt = 0;
+      u.grabId = f.id;
+      u.action = 'grabbing';
     }
 
     // Step toward a point, stopping `gap` short at most.
@@ -421,7 +416,7 @@
         this.floor.push({
           id: this.nextItemId++, itemId, ranged: !!(lib[itemId] && lib[itemId].ranged), name: lib[itemId] ? lib[itemId].name : itemId,
           sx: c.x, sy: c.y - c.h / 2, x: c.x, y: c.y, tx, ty,
-          t: -i * L.dropStagger, dur: L.dropTime, z: 0, spin: this.rng() * Math.PI, landed: false, claimBy: 0,
+          t: -i * L.dropStagger, dur: L.dropTime, z: 0, spin: this.rng() * Math.PI, landed: false, grabBy: 0, gx: 0, gy: 0, gt: 0,
         });
       });
       this.emit('chestOpen', { unit: u, chest: c, items });
@@ -431,7 +426,24 @@
     // Items in flight: straight line on the floor plus a parabolic height.
     updateFloor(dt) {
       const L = this.config.loot;
-      for (const f of this.floor) {
+      for (const f of this.floor.slice()) {
+        if (f.grabBy) {
+          // Pulled toward the grabber in a small arc; dropped if the grabber can't act.
+          const u = this.unitById(f.grabBy);
+          if (!u || !this.standing(u)) {
+            f.grabBy = 0; f.z = 0;
+            if (u) u.grabId = 0;
+            continue;
+          }
+          f.gt += dt;
+          const k = Math.min(1, f.gt / L.grabTime);
+          f.x = f.gx + (u.x - f.gx) * k;
+          f.y = f.gy + (u.y - f.gy) * k;
+          f.z = 4 * L.grabHeight * k * (1 - k);
+          f.spin += dt * 12;
+          if (k >= 1) this.pickUp(u, f);
+          continue;
+        }
         if (f.landed) continue;
         f.t += dt;
         if (f.t < 0) continue;
@@ -446,7 +458,7 @@
 
     pickUp(u, f) {
       this.floor = this.floor.filter((x) => x !== f);
-      u.claimId = 0;
+      u.grabId = 0;
       u.pickupTime = this.config.loot.pickupTime;
       this.emit('pickup', { unit: u, itemId: f.itemId, name: f.name });
       this.checkEnd();
@@ -753,7 +765,7 @@
       }
       s.phase = 'ended';
       s.result = heroes ? 'victory' : 'defeat';
-      for (const u of this.living()) if (['looting', 'opening', 'picking up'].includes(u.action)) u.action = 'idle';
+      for (const u of this.living()) if (['looting', 'opening', 'grabbing', 'picking up'].includes(u.action)) u.action = 'idle';
       s.endedAt = s.time;
       this.stats.battles += 1;
       if (heroes) this.stats.victories += 1; else this.stats.defeats += 1;

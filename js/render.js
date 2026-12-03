@@ -81,7 +81,7 @@
       const ctx = this.ctx;
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.beginPath(); ctx.ellipse(f.x, f.y + 0.3, 1.3, 0.55, 0, 0, Math.PI * 2); ctx.fill();
-      const gy = f.y - f.z, a = f.landed ? f.spin % Math.PI : f.spin;
+      const gy = f.y - f.z, a = f.landed && !f.grabBy ? f.spin % Math.PI : f.spin;
       const dx = Math.cos(a) * 1.4, dy = Math.sin(a) * 1.4;
       ctx.lineCap = 'round';
       ctx.strokeStyle = '#111';
@@ -121,7 +121,7 @@
       for (const u of game.units) this.spawnMarker(u, edit.on, edit.selected === u.memberUid);
 
       for (const c of game.chests || []) this.chest(c);
-      for (const f of game.floor || []) if (f.landed) this.floorItem(f);
+      for (const f of game.floor || []) if (f.landed && !f.grabBy) this.floorItem(f);
 
       // Dead units first, then living on top
       const units = [...game.units].sort((a, b) => a.alive - b.alive);
@@ -131,7 +131,7 @@
       // Attack visuals
       for (const a of game.attackFx) this.attackFx(a);
       for (const p of game.projectiles || []) this.projectile(p);
-      for (const f of game.floor || []) if (!f.landed && f.t >= 0) this.floorItem(f);
+      for (const f of game.floor || []) if ((!f.landed && f.t >= 0) || f.grabBy) this.floorItem(f);
 
       // AoE impact rings
       for (const i of game.impacts) {
