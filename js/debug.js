@@ -26,7 +26,7 @@
         ['enemyParty', () => app.enemyParty],
         ['location', () => app.data.location],
         ['chests', () => game.chests],
-        ['stash', () => app.data.stash],
+        ['floor', () => game.floor],
         ['templates', () => app.data.templates],
         ['items', () => app.data.items],
         ['runtime', () => runtime],
@@ -189,7 +189,7 @@
       else v = b.input.value;
       obj[b.key] = v;
       if (b.section === 'settings') { this.app.save(); this.app.ui.syncSettings(); }
-      if (['stats', 'heroParty', 'location', 'templates', 'items', 'stash'].includes(b.section)) this.app.save();
+      if (['stats', 'heroParty', 'location', 'templates', 'items'].includes(b.section)) this.app.save();
       if (b.section === 'config' && b.key === 'size') this.app.renderer.resize();
     }
 
