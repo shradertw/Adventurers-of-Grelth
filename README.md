@@ -18,9 +18,10 @@ Live on GitHub Pages from `main`.
 - A location holds a list of rooms (`location.rooms`), each with chests. Only the first room is played until room travel exists.
 - Each chest spawns at the start of a battle with its own `chance` (0–1). The test room uses 1 for both: Melee Chest (top left), Ranged Chest (top right).
 - Chests are solid; projectiles fly over them.
-- Once every enemy is dead, each closed chest gets its own opener: the closest free standing hero, closest pairs first. Extra chests go to the next hero that comes free. An opener that can't act is replaced.
+- Once every enemy is dead, heroes head for chests: closest hero–chest pairs claim unclaimed chests first; any other hero heads for its nearest claimed chest. A hero walking to a closed chest ignores loot on the way and opens the chest on touch, claimer or not. A claim drops if its hero can't act.
+- When a chest opens, a hero walking to another closed chest switches to the new loot only if some of it lands closer than its chest.
 - Opened chests throw their items out one at a time in an arc; they land 4–10 units away, toward the room's center.
-- The floor comes first: while items are out, every hero heads for its nearest landed item, and chests wait. Within `grabRange` (3) of an item, a hero stops and grabs it; the item arcs in over `grabTime` (0.2 s) and the hero stays put another `pickupTime` (0.2 s). First grab wins; a grabber that can't act drops the item. Allies pass through each other while looting.
+- A hero with no chest to walk to clears the floor by nearest landed item, then picks the next chest. Within `grabRange` (3) of an item, a hero stops and grabs it; the item arcs in over `grabTime` (0.2 s) and the hero stays put another `pickupTime` (0.2 s). First grab wins; a grabber that can't act drops the item. Allies pass through each other while looting.
 - Victory comes when every chest is open and the floor is empty. With no chests, victory comes on the last kill.
 - `contents: 'melee'` = every melee weapon (Teeth and Claws excluded); `'ranged'` = every ranged weapon, read from the Items library when opened.
 - Picked-up items go to that hero's **Loot** (card section, saved on the member). The Party tab **Stash** shows the total across members. **Reset Loot** on the Debug tab empties every member's loot.
