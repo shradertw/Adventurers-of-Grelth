@@ -55,6 +55,27 @@
       return img.complete && img.naturalWidth ? img : null;
     }
 
+    // Chest: wooden box with a band; open = dark interior with the lid flipped up.
+    chest(c) {
+      const ctx = this.ctx, x = c.x - c.w / 2, y = c.y - c.h / 2;
+      ctx.fillStyle = '#7a4f24';
+      ctx.fillRect(x, y, c.w, c.h);
+      ctx.strokeStyle = '#3d2710';
+      ctx.lineWidth = 0.3;
+      ctx.strokeRect(x, y, c.w, c.h);
+      if (c.open) {
+        ctx.fillStyle = '#1a120a';
+        ctx.fillRect(x + 0.5, y + 0.5, c.w - 1, c.h - 1);
+        ctx.fillStyle = '#8f6130';
+        ctx.fillRect(x, y - c.h * 0.45, c.w, c.h * 0.45);
+        ctx.strokeRect(x, y - c.h * 0.45, c.w, c.h * 0.45);
+      } else {
+        ctx.fillStyle = '#c9a227';
+        ctx.fillRect(x, c.y - 0.3, c.w, 0.6);
+        ctx.fillRect(c.x - 0.5, c.y - 0.6, 1, 1.2);
+      }
+    }
+
     draw() {
       const { ctx, game } = this;
       const cfg = game.config, c = this.cam(), k = (this.scale = this.scaleFor(c.zoom));
@@ -81,6 +102,8 @@
       // Spawn points: one per unit
       const edit = this.edit || {};
       for (const u of game.units) this.spawnMarker(u, edit.on, edit.selected === u.memberUid);
+
+      for (const c of game.chests || []) this.chest(c);
 
       // Dead units first, then living on top
       const units = [...game.units].sort((a, b) => a.alive - b.alive);

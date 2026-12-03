@@ -9,10 +9,19 @@ Live on GitHub Pages from `main`.
 - **Template**: a unit definition (stats, look, power cost). Editing a template changes every unit made from it.
 - **Member**: one unit in a party: a template + only the fields changed on that unit + its spawn point.
 - **Party**: a list of members. The hero party ignores power. Enemy parties fill an encounter's power allowance.
-- **Location → Encounters**: one location, one encounter for now. An encounter = one enemy party, randomly filled from its pool up to its allowance. Victory = whole enemy party dead.
+- **Location → Encounters**: one location, one encounter for now. An encounter = one enemy party, randomly filled from its pool up to its allowance. Victory = every room cleared and every chest open.
 - **Items**: weapons and armor in a shared library (Items tab). Units equip 1 weapon + 5 armor slots (head, torso, hands, legs, feet).
 - **Enemies** (temporary costs): Rat 1, Imp 5, Grunt 10, Ogre 20. Default encounter allowance 10.
 - **Spawn points**: one per unit. Auto layout = centered rows, highest cost in the back line. Drag in Edit Mode to place by hand.
+
+## Rooms and chests
+- A location holds a list of rooms (`location.rooms`), each with chests. Only the first room is played until room travel exists.
+- Each chest spawns at the start of a battle with its own `chance` (0–1). The test room uses 1 for both: Melee Chest (top left), Ranged Chest (top right).
+- Chests are solid; projectiles fly over them.
+- Once every enemy is dead, standing heroes walk to the nearest closed chest and open it on touch. Victory comes when the last chest opens. With no chests, victory comes on the last kill.
+- `contents: 'melee'` = every melee weapon (Teeth and Claws excluded); `'ranged'` = every ranged weapon, read from the Items library when opened.
+- Loot goes to the party **Stash** (Party tab), stacked as counts and saved. **Reset Loot** on the Debug tab empties it.
+- Chest size and touch distance: `CONFIG.loot`.
 
 ## Camera
 - At zoom 1, 100 world units fit the screen's shorter side (`CONFIG.camera.fitUnits`).

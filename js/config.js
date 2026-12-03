@@ -274,7 +274,23 @@
       location: {
         name: 'Cellar',
         encounters: [{ name: 'Encounter 1', allowance: 10, pool: ['rat', 'imp', 'grunt', 'ogre'] }],
+        // Goal: clear every room and open every chest. Each chest spawns with its chance (0-1).
+        // contents: 'melee' or 'ranged' = every item of that kind when opened.
+        rooms: [{
+          name: 'Room 1',
+          chests: [
+            { name: 'Melee Chest', contents: 'melee', x: 8, y: 6, chance: 1 },
+            { name: 'Ranged Chest', contents: 'ranged', x: 92, y: 6, chance: 1 },
+          ],
+        }],
       },
+    },
+
+    // Chests: size in world units; heroes open one on touch (within touchPad) once enemies are dead.
+    loot: {
+      chestWidth: 6,
+      chestHeight: 4,
+      touchPad: 0.5,
     },
 
     // Auto spawn layout: centered rows, highest cost in the back line.

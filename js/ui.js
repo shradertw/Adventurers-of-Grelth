@@ -178,6 +178,7 @@
         title.textContent = `Power ${G.Party.cost(app.enemyParty.members, app.templates)}/${app.encounter.allowance}`;
       } else {
         title.textContent = `${app.data.heroParty.name} · ${app.data.heroParty.members.length}`;
+        this.renderStash();
       }
       const el = $(`[data-cards="${team}"]`);
       const sig = units.map((u) => u.id).join(',');
@@ -210,6 +211,22 @@
         const bar = card.querySelector('[data-v="hpbar"]');
         if (bar) bar.style.width = Math.max(0, (u.hp / u.maxHp) * 100) + '%';
       }
+    }
+
+    renderStash() {
+      const { app } = this, el = $('[data-stash]');
+      if (!el) return;
+      const ids = Object.keys(app.data.stash).filter((id) => app.data.stash[id] > 0);
+      const sig = ids.map((id) => id + ':' + app.data.stash[id]).join(',');
+      if (el.dataset.sig === sig && el.childElementCount) return;
+      el.dataset.sig = sig;
+      el.innerHTML = '';
+      if (!ids.length) { el.innerHTML = '<p class="muted">Empty</p>'; return; }
+      const list = G.h('ul', { class: 'stash' }, ids.map((id) => {
+        const it = app.items[id];
+        return G.h('li', {}, G.h('span', {}, it ? it.name : id), G.h('span', { class: 'muted' }, '×' + app.data.stash[id]));
+      }));
+      el.append(list);
     }
 
     // Collapsible card: summary = basic info; body = stats, weapon, armor (each collapsible).

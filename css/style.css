@@ -196,6 +196,9 @@ input[type="text"] { width: 120px; }
 .log-list .miss { color: var(--muted); }
 .log-list .crit { color: #ffb347; font-weight: 600; }
 .log-list .status { color: #e0c040; }
+.log-list .loot { color: #d9a441; }
+.stash { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.stash li { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #ffffff0a; }
 
 /* debug */
 .dbg-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }

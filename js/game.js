@@ -20,6 +20,7 @@
         time: 0,          // seconds since battle start (sim time)
         phase: 'idle',    // idle | starting | fighting | ended
         result: '',       // '' | victory | defeat
+        looting: false,   // enemies dead, chests still closed
         speed: 1,         // sim speed multiplier
         paused: false,
         endedAt: 0,       // sim time when battle ended
@@ -31,6 +32,9 @@
       this.impacts = [];   // AoE impact rings
       this.attackFx = [];  // slash / strike / thrust / shove / kick visuals
       this.projectiles = [];
+      this.roomDefs = [];  // location rooms (only the first is played until room travel exists)
+      this.rooms = [];     // { name, cleared }
+      this.chests = [];    // { id, room, name, contents, x, y, w, h, open, openedBy }
     }
 
     static emptyStats() {
@@ -58,7 +62,7 @@
     // ---- battle lifecycle ------------------------------------------------
     // spawns: [{ def, x, y, memberUid }]. newBattle=false re-places the same
     // battle (used by Edit Mode) without counting a new battle.
-    reset(spawns, newBattle = true) {
+    reset(spawns, newBattle = true, rooms) {
       this.units = [];
       this.fx = [];
       this.impacts = [];
@@ -68,6 +72,12 @@
       this.state.time = 0;
       this.state.result = '';
       this.state.endedAt = 0;
+      this.state.looting = false;
+
+      if (rooms) this.roomDefs = rooms.slice(0, 1);
+      this.rooms = this.roomDefs.map((r) => ({ name: r.name || 'Room', cleared: false }));
+      if (newBattle || !this.chestsRolled) this.rollChests();
+      else for (const c of this.chests) { c.open = false; c.openedBy = ''; }
 
       for (const s of spawns) this.spawn(s.def, s.x, s.y, s.memberUid);
 
@@ -124,6 +134,33 @@
       this.units.push(u);
       this.emit('spawn', { unit: u });
       return u;
+    }
+
+    // Each chest spawns with its own chance.
+    rollChests() {
+      const L = this.config.loot;
+      this.chestsRolled = true;
+      this.chests = [];
+      this.roomDefs.forEach((r, ri) => (r.chests || []).forEach((c, ci) => {
+        const chance = c.chance == null ? 1 : +c.chance;
+        if (!(this.rng() < chance)) return;
+        this.chests.push({
+          id: `${ri}-${ci}`, room: ri, name: c.name || 'Chest', contents: c.contents || '',
+          x: +c.x || 0, y: +c.y || 0, w: L.chestWidth, h: L.chestHeight, open: false, openedBy: '',
+        });
+      }));
+    }
+
+    // Item ids a chest holds: every melee or ranged weapon (natural weapons excluded).
+    static chestItems(chest, items) {
+      const natural = ['bite', 'claws', 'unarmed'];
+      return Object.keys(items).filter((id) => {
+        const it = items[id];
+        if (!it || it.kind !== 'weapon') return false;
+        if (chest.contents === 'ranged') return !!it.ranged;
+        if (chest.contents === 'melee') return !it.ranged && !natural.includes(it.type);
+        return false;
+      });
     }
 
     killTeam(team) {
@@ -188,7 +225,12 @@
       if (u.stunned > 0) { u.action = 'stunned'; return; }
 
       const foes = this.living(u.team === 'hero' ? 'enemy' : 'hero');
-      if (!foes.length) { u.action = 'idle'; u.targetId = 0; return; }
+      if (!foes.length) {
+        u.targetId = 0;
+        if (u.team === 'hero' && this.state.looting) this.loot(u, dt);
+        else u.action = 'idle';
+        return;
+      }
 
       const attacks = u.disarmed ? u.fistAttacks : u.attacks;
       const weaponAtks = attacks.filter((a) => a.kind === 'weapon');
@@ -265,6 +307,63 @@
       if (!available.length) return;
       const choice = AI().choose(u, target, available, this);
       if (choice) this.perform(u, target, choice);
+    }
+
+    // Walk to the nearest closed chest; open it on touch.
+    loot(u, dt) {
+      let best = null, bd = Infinity;
+      for (const c of this.chests) {
+        if (c.open) continue;
+        const d = Game.boxDist(u, c);
+        if (d < bd) { bd = d; best = c; }
+      }
+      if (!best) { u.action = 'idle'; return; }
+      if (bd <= u.radius + this.config.loot.touchPad) { this.openChest(u, best); return; }
+      u.action = 'looting';
+      const want = Math.atan2(best.y - u.y, best.x - u.x);
+      const turn = this.config.combat.turnRate * dt;
+      u.facing = wrap(u.facing + Math.max(-turn, Math.min(turn, wrap(want - u.facing))));
+      const d = dist(u, best) || 0.001;
+      const dx = (best.x - u.x) / d, dy = (best.y - u.y) / d;
+      const stepLen = Math.min(u.moveSpeed * u.slowMult * dt, Math.max(0, bd - u.radius) + 0.05);
+      const [sx, sy] = this.steer(u, null, dx, dy, stepLen);
+      u.x += sx * stepLen;
+      u.y += sy * stepLen;
+      this.clampToRoom(u);
+    }
+
+    openChest(u, c) {
+      c.open = true;
+      c.openedBy = u.name;
+      this.emit('chestOpen', { unit: u, chest: c });
+      this.checkEnd();
+    }
+
+    // Distance from a unit's center to a chest's box (0 inside).
+    static boxDist(u, c) {
+      const dx = Math.max(0, Math.abs(u.x - c.x) - c.w / 2);
+      const dy = Math.max(0, Math.abs(u.y - c.y) - c.h / 2);
+      return Math.hypot(dx, dy);
+    }
+
+    // Push a unit out of a chest's box.
+    pushOutOfBox(u, c) {
+      const hw = c.w / 2, hh = c.h / 2;
+      const px = Math.min(c.x + hw, Math.max(c.x - hw, u.x));
+      const py = Math.min(c.y + hh, Math.max(c.y - hh, u.y));
+      let dx = u.x - px, dy = u.y - py;
+      const d = Math.hypot(dx, dy);
+      if (d >= u.radius) return;
+      if (d > 1e-6) {
+        u.x = px + (dx / d) * u.radius;
+        u.y = py + (dy / d) * u.radius;
+      } else {
+        // Center inside the box: leave by the shallowest side.
+        const ox = hw - Math.abs(u.x - c.x), oy = hh - Math.abs(u.y - c.y);
+        if (ox < oy) u.x = c.x + Math.sign(u.x - c.x || 1) * (hw + u.radius);
+        else u.y = c.y + Math.sign(u.y - c.y || 1) * (hh + u.radius);
+      }
+      this.clampToRoom(u);
     }
 
     // Direction toward the target, bent sideways around units in the way.
@@ -522,15 +621,25 @@
       }
     }
 
-    // Victory: whole enemy party dead. Defeat: whole hero party knocked out.
+    // Victory: every room cleared and every chest open. Defeat: whole hero party knocked out.
     checkEnd() {
       const s = this.state;
       if (s.phase === 'ended' || s.phase === 'idle') return;
       const heroes = this.living('hero').length;
       const enemies = this.living('enemy').length;
       if (heroes && enemies) return;
+      if (heroes) {
+        // All units fight in the current room (the first), so no enemies = room cleared.
+        if (this.rooms[0]) this.rooms[0].cleared = true;
+        const closed = this.chests.filter((c) => !c.open).length;
+        if (closed || this.rooms.some((r) => !r.cleared)) {
+          if (!s.looting) { s.looting = true; this.emit('looting', { chests: closed }); }
+          return;
+        }
+      }
       s.phase = 'ended';
       s.result = heroes ? 'victory' : 'defeat';
+      for (const u of this.living()) if (u.action === 'looting') u.action = 'idle';
       s.endedAt = s.time;
       this.stats.battles += 1;
       if (heroes) this.stats.victories += 1; else this.stats.defeats += 1;
@@ -554,6 +663,7 @@
           }
         }
       }
+      for (const u of alive) for (const c of this.chests) this.pushOutOfBox(u, c);
     }
 
     clampToRoom(u) {
