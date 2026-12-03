@@ -295,9 +295,10 @@
       dropMin: 4,          // items land this far from the chest's center...
       dropMax: 10,         // ...up to this far
       dropSpread: 70,      // degrees either side of the direction to the room's center
-      dropTime: 0.6,       // seconds in the air
-      dropHeight: 4,       // arc peak height (visual)
+      dropTime: 0.4,       // seconds in the air
+      dropHeight: 8,       // arc peak height (visual)
       dropStagger: 0.08,   // seconds between items leaving the chest
+      pickupTime: 0.05,    // seconds a hero stops after picking up an item
     },
 
     // Auto spawn layout: centered rows, highest cost in the back line.

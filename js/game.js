@@ -36,7 +36,6 @@
       this.rooms = [];     // { name, cleared }
       this.chests = [];    // { id, room, name, contents, x, y, w, h, open, openedBy }
       this.floor = [];     // dropped items: { id, itemId, ranged, sx, sy, x, y, tx, ty, t, dur, z, spin, landed, claimBy }
-      this.openerId = 0;   // hero who opens this room's chests
       this.itemLib = null; // item library for chest contents (defaults to config.itemTemplates)
       this.nextItemId = 1;
     }
@@ -78,12 +77,11 @@
       this.state.endedAt = 0;
       this.state.looting = false;
       this.floor = [];
-      this.openerId = 0;
 
       if (rooms) this.roomDefs = rooms.slice(0, 1);
       this.rooms = this.roomDefs.map((r) => ({ name: r.name || 'Room', cleared: false }));
       if (newBattle || !this.chestsRolled) this.rollChests();
-      else for (const c of this.chests) { c.open = false; c.openedBy = ''; }
+      else for (const c of this.chests) { c.open = false; c.openedBy = ''; c.openerId = 0; }
 
       for (const s of spawns) this.spawn(s.def, s.x, s.y, s.memberUid);
 
@@ -130,6 +128,7 @@
         wantsSpace: false,
         stuckTime: 0, lastGap: Infinity, avoidId: 0, avoidTime: 0,
         claimId: 0,         // floor item this hero is walking to
+        pickupTime: 0,      // seconds left paused after a pickup
         kills: 0,
         damageDealt: 0,
         hitFlash: 0,        // fx timer
@@ -153,7 +152,7 @@
         if (!(this.rng() < chance)) return;
         this.chests.push({
           id: `${ri}-${ci}`, room: ri, name: c.name || 'Chest', contents: c.contents || '',
-          x: +c.x || 0, y: +c.y || 0, w: L.chestWidth, h: L.chestHeight, open: false, openedBy: '',
+          x: +c.x || 0, y: +c.y || 0, w: L.chestWidth, h: L.chestHeight, open: false, openedBy: '', openerId: 0,
         });
       }));
     }
@@ -319,40 +318,48 @@
 
     standing(u) { return u.alive && !(u.down > 0) && !(u.stunned > 0); }
 
-    // Opener: the standing hero closest to any closed chest, picked once per room;
-    // the next closest takes over if the opener can't act.
-    ensureOpener() {
+    // One opener per closed chest. Keep openers that can still act; fill the rest
+    // with free standing heroes, closest hero-chest pair first. Extra chests wait
+    // for the next hero to come free.
+    assignOpeners() {
       const closed = this.chests.filter((c) => !c.open);
-      if (!closed.length) { this.openerId = 0; return; }
-      const cur = this.unitById(this.openerId);
-      if (cur && this.standing(cur)) return;
-      let best = null, bd = Infinity;
-      for (const u of this.living('hero')) {
-        if (!this.standing(u)) continue;
-        for (const c of closed) { const d = Game.boxDist(u, c); if (d < bd) { bd = d; best = u; } }
+      const busy = new Set();
+      for (const c of closed) {
+        const o = this.unitById(c.openerId);
+        if (o && this.standing(o) && !busy.has(o.id)) busy.add(o.id);
+        else c.openerId = 0;
       }
-      this.openerId = best ? best.id : 0;
-      if (best) this.emit('opener', { unit: best });
+      const free = this.living('hero').filter((u) => this.standing(u) && !busy.has(u.id));
+      const open = closed.filter((c) => !c.openerId);
+      while (free.length && open.length) {
+        let bu = -1, bc = -1, bd = Infinity;
+        free.forEach((u, a) => open.forEach((c, b) => { const d = Game.boxDist(u, c); if (d < bd) { bd = d; bu = a; bc = b; } }));
+        const u = free.splice(bu, 1)[0], c = open.splice(bc, 1)[0];
+        c.openerId = u.id;
+        this.releaseClaim(u);
+        this.emit('opener', { unit: u, chest: c });
+      }
     }
 
-    // After the fight: the opener opens chests nearest-first, everyone else
-    // (and the opener once done) picks up the nearest unclaimed item on the floor.
+    releaseClaim(u) {
+      const f = this.floor.find((x) => x.id === u.claimId);
+      if (f && f.claimBy === u.id) f.claimBy = 0;
+      u.claimId = 0;
+    }
+
+    // After the fight: each chest's opener opens it; everyone else (and openers
+    // once done) picks up the nearest unclaimed item on the floor.
     loot(u, dt) {
-      this.ensureOpener();
+      if (u.pickupTime > 0) { u.pickupTime = Math.max(0, u.pickupTime - dt); u.action = 'picking up'; return; }
+      this.assignOpeners();
       const pad = this.config.loot.touchPad;
-      if (u.id === this.openerId) {
-        let best = null, bd = Infinity;
-        for (const c of this.chests) {
-          if (c.open) continue;
-          const d = Game.boxDist(u, c);
-          if (d < bd) { bd = d; best = c; }
-        }
-        if (best) {
-          if (bd <= u.radius + pad) { this.openChest(u, best); return; }
-          u.action = 'opening';
-          this.walk(u, best.x, best.y, bd - u.radius, dt);
-          return;
-        }
+      const chest = this.chests.find((c) => !c.open && c.openerId === u.id);
+      if (chest) {
+        const bd = Game.boxDist(u, chest);
+        if (bd <= u.radius + pad) { this.openChest(u, chest); return; }
+        u.action = 'opening';
+        this.walk(u, chest.x, chest.y, bd - u.radius, dt);
+        return;
       }
       // Keep a valid claim; otherwise claim the nearest free landed item.
       let item = this.floor.find((f) => f.id === u.claimId && f.claimBy === u.id);
@@ -440,6 +447,7 @@
     pickUp(u, f) {
       this.floor = this.floor.filter((x) => x !== f);
       u.claimId = 0;
+      u.pickupTime = this.config.loot.pickupTime;
       this.emit('pickup', { unit: u, itemId: f.itemId, name: f.name });
       this.checkEnd();
     }
@@ -745,7 +753,7 @@
       }
       s.phase = 'ended';
       s.result = heroes ? 'victory' : 'defeat';
-      for (const u of this.living()) if (['looting', 'opening'].includes(u.action)) u.action = 'idle';
+      for (const u of this.living()) if (['looting', 'opening', 'picking up'].includes(u.action)) u.action = 'idle';
       s.endedAt = s.time;
       this.stats.battles += 1;
       if (heroes) this.stats.victories += 1; else this.stats.defeats += 1;
