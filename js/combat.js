@@ -17,11 +17,11 @@
   const WEAPON_STR = ['name', 'type'];
   // Ranged weapons (ranged: true) add these. Damage per projectile =
   // damageBase + dice + strength * strScale. pellets fan out over spread degrees.
-  const RANGED_NUM = ['damageBase', 'diceCount', 'diceSides', 'strScale', 'attackValue', 'rangeMin', 'rangeMax',
+  const RANGED_NUM = ['damageBase', 'diceCount', 'diceSides', 'strScale', 'attackValue', 'accuracy', 'rangeMin', 'rangeMax',
     'projectileSpeed', 'attackTime', 'pellets', 'spread', 'stance', 'weight'];
   const RANGED_STR = ['name', 'type', 'verb', 'dtype', 'projectile'];
   const RANGED_BASE = { name: 'Ranged', type: 'thrown', verb: 'throw', dtype: 'blunt', projectile: 'rock', damageBase: 1, diceCount: 1, diceSides: 2,
-    strScale: 0, attackValue: 3, rangeMin: 0, rangeMax: 10, projectileSpeed: 30, attackTime: 1.5, pellets: 1, spread: 0, stance: 0.5, weight: 0 };
+    strScale: 0, attackValue: 3, accuracy: 5, rangeMin: 0, rangeMax: 10, projectileSpeed: 30, attackTime: 1.5, pellets: 1, spread: 0, stance: 0.5, weight: 0 };
   const ARMOR_NUM = ['drFlat', 'drPct', 'hindrance'];
   const ARMOR_STR = ['name', 'slot', 'material'];
 
@@ -62,6 +62,14 @@
         wtype: r.type, speed: r.projectileSpeed, pellets: Math.max(1, Math.round(r.pellets)), spread: r.spread,
         projectile: r.projectile, strScale: r.strScale, weapon: r,
       };
+    },
+
+    // Ranged accuracy = weapon accuracy + finesse. Sets aim error and adds to attack value.
+    accuracy(u, atk) { return (+atk.weapon.accuracy || 0) + (+u.finesse || 0); },
+    // Max aim error in radians; shots land within ±error (triangular, centered on the aim).
+    aimError(u, atk, cfg) {
+      const c = cfg.combat, a = Math.max(0, Combat.accuracy(u, atk));
+      return (c.aimError * c.aimRef / (c.aimRef + a)) * Math.PI / 180;
     },
 
     armorOf(def, items) {
@@ -167,8 +175,8 @@
     },
 
     // ---- per-hit math ------------------------------------------------------
-    attackValue(u, atk) {
-      if (atk.kind === 'ranged') return atk.weapon.attackValue + u.dexterity + atk.av;
+    attackValue(u, atk, cfg) {
+      if (atk.kind === 'ranged') return atk.weapon.attackValue + u.dexterity + atk.av + Combat.accuracy(u, atk) * (cfg ? cfg.combat.accuracyHit : 0);
       const w = u.disarmed ? FISTS : u.weaponData;
       return w.attackValue + u.dexterity + atk.av;
     },

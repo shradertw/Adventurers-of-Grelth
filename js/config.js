@@ -22,7 +22,7 @@
     unitTemplates: {
       adventurer: {
         name: 'Adventurer', team: 'hero', cost: 3,
-        maxHp: 100, strength: 5, dexterity: 6, dodge: 8, endurance: 5, moveSpeed: 18, radius: 4,
+        maxHp: 100, strength: 5, dexterity: 6, finesse: 6, dodge: 8, endurance: 5, moveSpeed: 18, radius: 4,
         shape: 'circle', color: '#4fa3ff', sprite: '',
         weapon: 'short-sword', ranged: 'bow',
         armor: { head: 'leather-cap', torso: 'leather-torso', arms: '', hands: 'leather-gloves', legs: 'leather-pants', feet: 'leather-boots' },
@@ -33,7 +33,7 @@
       },
       rat: {
         name: 'Rat', team: 'enemy', cost: 1,
-        maxHp: 10, strength: 0, dexterity: 4, endurance: 2, dodge: 3, moveSpeed: 22, radius: 2,
+        maxHp: 10, strength: 0, dexterity: 4, finesse: 2, endurance: 2, dodge: 3, moveSpeed: 22, radius: 2,
         shape: 'circle', color: '#8a6a4a', sprite: '',
         weapon: 'teeth',
         armor: { head: '', torso: '', arms: '', hands: '', legs: '', feet: '' },
@@ -44,7 +44,7 @@
       },
       imp: {
         name: 'Imp', team: 'enemy', cost: 5,
-        maxHp: 18, strength: 1, dexterity: 7, dodge: 10, endurance: 3, moveSpeed: 26, radius: 2.5,
+        maxHp: 18, strength: 1, dexterity: 7, finesse: 5, dodge: 10, endurance: 3, moveSpeed: 26, radius: 2.5,
         shape: 'square', color: '#c86be0', sprite: '',
         weapon: 'claws', ranged: 'rock',
         armor: { head: '', torso: '', arms: '', hands: '', legs: '', feet: '' },
@@ -55,7 +55,7 @@
       },
       grunt: {
         name: 'Grunt', team: 'enemy', cost: 10,
-        maxHp: 115, strength: 7, dexterity: 6, dodge: 7, endurance: 6, moveSpeed: 14, radius: 4,
+        maxHp: 115, strength: 7, dexterity: 6, finesse: 4, dodge: 7, endurance: 6, moveSpeed: 14, radius: 4,
         shape: 'square', color: '#e05555', sprite: '',
         weapon: 'hand-axe', ranged: 'javelin',
         armor: { head: '', torso: 'leather-torso', arms: '', hands: '', legs: 'leather-pants', feet: 'leather-boots' },
@@ -66,7 +66,7 @@
       },
       ogre: {
         name: 'Ogre', team: 'enemy', cost: 20,
-        maxHp: 150, strength: 13, dexterity: 2, dodge: 2, endurance: 8, moveSpeed: 8, radius: 6,
+        maxHp: 150, strength: 13, dexterity: 2, finesse: 1, dodge: 2, endurance: 8, moveSpeed: 8, radius: 6,
         shape: 'square', color: '#7a9a3a', sprite: '',
         weapon: 'log',
         armor: { head: '', torso: 'cloth-shirt', arms: '', hands: '', legs: 'cloth-pants', feet: '' },
@@ -92,13 +92,13 @@
 
       // Ranged (kind weapon, ranged: true). Damage per projectile = damageBase + dice + str * strScale.
       // Range is the gap to the target. attackTime = seconds per attack. spread in degrees.
-      bow: { kind: 'weapon', ranged: true, name: 'Bow', type: 'bow', verb: 'shoot', dtype: 'pierce', projectile: 'arrow', damageBase: 2, diceCount: 1, diceSides: 4, strScale: 0.5, attackValue: 4, rangeMin: 4, rangeMax: 25, projectileSpeed: 60, attackTime: 1.5, pellets: 1, spread: 0, stance: 0.5, weight: 1 },
-      crossbow: { kind: 'weapon', ranged: true, name: 'Crossbow', type: 'crossbow', verb: 'shoot', dtype: 'pierce', projectile: 'bolt', damageBase: 6, diceCount: 1, diceSides: 6, strScale: 0, attackValue: 5, rangeMin: 4, rangeMax: 60, projectileSpeed: 120, attackTime: 3, pellets: 1, spread: 0, stance: 0.6, weight: 3 },
-      flintlock: { kind: 'weapon', ranged: true, name: 'Flintlock', type: 'firearm', verb: 'shoot', dtype: 'pierce', projectile: 'bullet', damageBase: 10, diceCount: 1, diceSides: 8, strScale: 0, attackValue: 4, rangeMin: 2, rangeMax: 18, projectileSpeed: 250, attackTime: 3.5, pellets: 1, spread: 0, stance: 0.8, weight: 2 },
-      blunderbuss: { kind: 'weapon', ranged: true, name: 'Blunderbuss', type: 'firearm', verb: 'shoot', dtype: 'pierce', projectile: 'pellet', damageBase: 1, diceCount: 0, diceSides: 1, strScale: 0, attackValue: 3, rangeMin: 0, rangeMax: 10, projectileSpeed: 30, attackTime: 4, pellets: 10, spread: 10, stance: 0.4, weight: 4 },
-      rock: { kind: 'weapon', ranged: true, name: 'Rock', type: 'thrown', verb: 'throw', dtype: 'blunt', projectile: 'rock', damageBase: 1, diceCount: 1, diceSides: 3, strScale: 1, attackValue: 3, rangeMin: 0, rangeMax: 10, projectileSpeed: 25, attackTime: 1, pellets: 1, spread: 0, stance: 0.6, weight: 0 },
-      slingshot: { kind: 'weapon', ranged: true, name: 'Slingshot', type: 'sling', verb: 'shoot', dtype: 'blunt', projectile: 'stone', damageBase: 1, diceCount: 1, diceSides: 3, strScale: 0.5, attackValue: 4, rangeMin: 2, rangeMax: 30, projectileSpeed: 90, attackTime: 1.3, pellets: 1, spread: 0, stance: 0.5, weight: 0 },
-      javelin: { kind: 'weapon', ranged: true, name: 'Javelin', type: 'thrown', verb: 'throw', dtype: 'pierce', projectile: 'javelin', damageBase: 4, diceCount: 1, diceSides: 6, strScale: 1, attackValue: 4, rangeMin: 3, rangeMax: 30, projectileSpeed: 50, attackTime: 2, pellets: 1, spread: 0, stance: 0.7, weight: 2 },
+      bow: { kind: 'weapon', ranged: true, name: 'Bow', type: 'bow', verb: 'shoot', dtype: 'pierce', projectile: 'arrow', damageBase: 2, diceCount: 1, diceSides: 4, strScale: 0.5, attackValue: 4, accuracy: 7, rangeMin: 4, rangeMax: 25, projectileSpeed: 60, attackTime: 1.5, pellets: 1, spread: 0, stance: 0.5, weight: 1 },
+      crossbow: { kind: 'weapon', ranged: true, name: 'Crossbow', type: 'crossbow', verb: 'shoot', dtype: 'pierce', projectile: 'bolt', damageBase: 6, diceCount: 1, diceSides: 6, strScale: 0, attackValue: 5, accuracy: 9, rangeMin: 4, rangeMax: 60, projectileSpeed: 120, attackTime: 3, pellets: 1, spread: 0, stance: 0.6, weight: 3 },
+      flintlock: { kind: 'weapon', ranged: true, name: 'Flintlock', type: 'firearm', verb: 'shoot', dtype: 'pierce', projectile: 'bullet', damageBase: 10, diceCount: 1, diceSides: 8, strScale: 0, attackValue: 4, accuracy: 5, rangeMin: 2, rangeMax: 18, projectileSpeed: 250, attackTime: 3.5, pellets: 1, spread: 0, stance: 0.8, weight: 2 },
+      blunderbuss: { kind: 'weapon', ranged: true, name: 'Blunderbuss', type: 'firearm', verb: 'shoot', dtype: 'pierce', projectile: 'pellet', damageBase: 1, diceCount: 0, diceSides: 1, strScale: 0, attackValue: 3, accuracy: 3, rangeMin: 0, rangeMax: 10, projectileSpeed: 30, attackTime: 4, pellets: 10, spread: 10, stance: 0.4, weight: 4 },
+      rock: { kind: 'weapon', ranged: true, name: 'Rock', type: 'thrown', verb: 'throw', dtype: 'blunt', projectile: 'rock', damageBase: 1, diceCount: 1, diceSides: 3, strScale: 1, attackValue: 3, accuracy: 4, rangeMin: 0, rangeMax: 10, projectileSpeed: 25, attackTime: 1, pellets: 1, spread: 0, stance: 0.6, weight: 0 },
+      slingshot: { kind: 'weapon', ranged: true, name: 'Slingshot', type: 'sling', verb: 'shoot', dtype: 'blunt', projectile: 'stone', damageBase: 1, diceCount: 1, diceSides: 3, strScale: 0.5, attackValue: 4, accuracy: 6, rangeMin: 2, rangeMax: 30, projectileSpeed: 90, attackTime: 1.3, pellets: 1, spread: 0, stance: 0.5, weight: 0 },
+      javelin: { kind: 'weapon', ranged: true, name: 'Javelin', type: 'thrown', verb: 'throw', dtype: 'pierce', projectile: 'javelin', damageBase: 4, diceCount: 1, diceSides: 6, strScale: 1, attackValue: 4, accuracy: 6, rangeMin: 3, rangeMax: 30, projectileSpeed: 50, attackTime: 2, pellets: 1, spread: 0, stance: 0.7, weight: 2 },
 
       'leather-cap': { kind: 'armor', name: 'Leather Cap', slot: 'head', material: 'leather', coverage: ['head'], drFlat: 1, drPct: 0.1, resist: { sharp: 0.05, pierce: -0.05, blunt: 0 }, hindrance: 0.4 },
       'leather-torso': { kind: 'armor', name: 'Leather Torso', slot: 'torso', material: 'leather', coverage: ['torso', 'upperArm'], drFlat: 2, drPct: 0.15, resist: { sharp: 0.05, pierce: -0.05, blunt: 0 }, hindrance: 1 },
@@ -196,6 +196,9 @@
       minDamage: 1,         // a hit always deals at least this much
       projectileDodge: 0.5, // defense x (1 + this x seconds of flight): slow shots are easier to dodge
       projectileHitPad: 0.3, // extra radius for projectile contact
+      aimError: 20,          // max aim error (degrees) at 0 accuracy; accuracy = weapon accuracy + finesse
+      aimRef: 6,             // error = aimError * aimRef / (aimRef + accuracy), triangular within ±error
+      accuracyHit: 0.5,      // accuracy added to a ranged attack value, per point
       projectileOvershoot: 1.3, // projectiles fly this x max range before vanishing
       downedDamage: 2.0,    // damage multiplier vs a downed unit
       downedDefense: 0.2,   // defense multiplier while downed

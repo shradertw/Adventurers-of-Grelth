@@ -67,7 +67,19 @@
         const t = flight !== undefined ? flight : Math.hypot(target.x - u.x, target.y - u.y) / Math.max(1, atk.speed);
         def *= 1 + cfg.combat.projectileDodge * t;
       }
-      return C.hitChance(C.attackValue(u, atk) * Exp().attackFactor(u, target, cfg, atk), def);
+      let p = C.hitChance(C.attackValue(u, atk, cfg) * Exp().attackFactor(u, target, cfg, atk), def);
+      // Planning only (no flight given): chance the shot stays on line with the target.
+      if (atk.kind === 'ranged' && flight === undefined) p *= AI.onLine(u, target, atk, cfg);
+      return p;
+    },
+
+    // P(|aim error| < angle the target covers), triangular error within ±E.
+    onLine(u, target, atk, cfg) {
+      const E = Combat().aimError(u, atk, cfg);
+      if (E <= 0) return 1;
+      const d = Math.max(0.1, Math.hypot(target.x - u.x, target.y - u.y));
+      const half = Math.atan((target.radius + cfg.combat.projectileHitPad) / d);
+      return half >= E ? 1 : 1 - (1 - half / E) ** 2;
     },
 
     stanceDamage(u, atk, zone, raw, cfg, target) {

@@ -6,7 +6,7 @@
 
   const LABELS = {
     name: 'Name', type: 'Type', damageBase: 'Dmg base', diceCount: 'Dice', diceSides: 'Sides',
-    attackValue: 'AV', deflect: 'Deflect', weight: 'Weight', reach: 'Reach', aoeRadius: 'AoE',
+    attackValue: 'AV', accuracy: 'Accuracy', deflect: 'Deflect', weight: 'Weight', reach: 'Reach', aoeRadius: 'AoE',
     verb: 'Verb', dtype: 'Damage', projectile: 'Shape', strScale: 'Str ×', rangeMin: 'Min range', rangeMax: 'Max range',
     projectileSpeed: 'Speed', attackTime: 'Attack (s)', pellets: 'Pellets', spread: 'Spread °', stance: 'Stance ×',
     slot: 'Slot', material: 'Material', drFlat: 'DR flat', drPct: 'DR %', hindrance: 'Hindrance',
