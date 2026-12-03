@@ -238,7 +238,8 @@
       const q = G.Game.parseLootKey(key), R = this.app.game.config.rarity;
       const t = R.tiers[Math.max(0, Math.min(R.tiers.length - 1, q.tier))];
       const it = this.app.items[q.itemId], base = it ? it.name : q.itemId;
-      return G.h('li', { title: t.name },
+      const bonus = q.tier >= 2 ? ' · ' + Array.from({ length: q.tier - 1 }, (_, i) => `${R.bonusName} ${i + 1}`).join(', ') : '';
+      return G.h('li', { title: t.name + bonus },
         G.h('span', {}, G.h('i', { class: 'swatch', style: `background:${t.color}` }), (q.prefix ? q.prefix + ' ' : '') + base),
         G.h('span', { class: 'muted' }, '×' + n));
     }

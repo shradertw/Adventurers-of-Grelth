@@ -277,8 +277,11 @@
         // Goal: clear every room and open every chest. Each chest spawns with its chance (0-1).
         // contents: 'melee' or 'ranged' = every item of that kind when opened.
         // rarityWeights: chance weight per quality tier (Grey..Gold); equal = even spread for testing.
+        // qualitySpread: each tier drops exactly once across the room's chests (shuffled);
+        // items beyond the 11 tiers fall back to rarityWeights.
         rooms: [{
           name: 'Room 1',
+          qualitySpread: true,
           chests: [
             { name: 'Melee Chest', contents: 'melee', x: 8, y: 6, chance: 1, rarityWeights: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] },
             { name: 'Ranged Chest', contents: 'ranged', x: 92, y: 6, chance: 1, rarityWeights: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] },
@@ -323,6 +326,7 @@
         { name: 'Cyan', color: '#2fe3ee' },
         { name: 'Gold', color: '#e6b422' },
       ],
+      bonusName: 'Bonus',  // placeholder bonus names: 'Bonus 1', 'Bonus 2', ...
       negativePrefixes: ['Broken', 'Worn', 'Damaged', 'Rusty', 'Cracked', 'Chipped', 'Dull', 'Bent'],
       trailLength: 8,      // trail points kept while an item flies
       glow: 2.2,           // floor glow radius

@@ -30,7 +30,9 @@ Live on GitHub Pages from `main`.
 ## Item quality
 - Each item dropped from a chest rolls a quality tier, lowest to highest: Grey, White, Green, Blue, Yellow, Orange, Purple, Pink, Crimson, Cyan, Gold.
 - Grey = negative: one random prefix (Broken, Worn, Damaged, Rusty, Cracked, Chipped, Dull, Bent). White = no bonuses. Each bonus moves one tier up (Gold = 9). Negative and positive never mix. Bonuses have no stat effects yet.
-- Odds per chest: `rarityWeights` (one weight per tier). The test room uses an even spread.
+- Odds per chest: `rarityWeights` (one weight per tier). A room with `qualitySpread` drops each tier exactly once across its chests (shuffled); extra items use the weights. The test room uses `qualitySpread`.
+- Bonuses are placeholders named `Bonus 1`…`Bonus 9` (hover a loot line to see them).
+- Saved rooms and chests get settings added later from the defaults at the same position.
 - Items leave a trail in their tier color while flying or being pulled in, hop once on landing, and glow on the floor.
 - Loot stacks by name + tier (`itemId|tier|prefix`), each line with a color swatch. Loot from before quality counts as White.
 - Colors and prefixes: `CONFIG.rarity`.

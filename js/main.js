@@ -55,6 +55,16 @@
       for (const enc of location.encounters) enc.allowance = Math.round(enc.allowance * 10 / 3);
     }
     if (!Array.isArray(location.rooms)) location.rooms = Party.clone(cfg.defaults.location.rooms);
+    // Fill settings added after a room or chest was saved from the default at the same index.
+    location.rooms.forEach((r, ri) => {
+      const dr = cfg.defaults.location.rooms[ri];
+      if (!dr) return;
+      for (const [k, v] of Object.entries(dr)) if (k !== 'chests' && r[k] === undefined) r[k] = Party.clone(v);
+      (r.chests || []).forEach((c, ci) => {
+        const dc = (dr.chests || [])[ci];
+        if (dc) for (const [k, v] of Object.entries(dc)) if (c[k] === undefined) c[k] = Party.clone(v);
+      });
+    });
     // Looted items: { itemId: count }, kept across battles.
     // Personal loot per member: { itemId: count }. The old party stash moves to the first member.
     heroParty.members.forEach((m) => { if (!m.loot || typeof m.loot !== 'object') m.loot = {}; });
