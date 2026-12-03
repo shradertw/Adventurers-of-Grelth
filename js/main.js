@@ -62,6 +62,15 @@
       const l = heroParty.members[0].loot;
       for (const [id, n] of Object.entries(d.stash)) if (n > 0) l[id] = (l[id] || 0) + Math.floor(n);
     }
+    // Plain item-id keys (before quality) become White stacks.
+    for (const m of heroParty.members) {
+      for (const k of Object.keys(m.loot)) {
+        if (k.includes('|')) continue;
+        const key = G.Game.lootKey(k, 1, '');
+        m.loot[key] = (m.loot[key] || 0) + m.loot[k];
+        delete m.loot[k];
+      }
+    }
     return { templates, items, heroParty, location };
   }
 
@@ -228,7 +237,12 @@
       case 'chestOpen': log(`${d.unit.name} opens ${d.chest.name}` + (d.items.length ? '' : ' · empty'), 'loot'); break;
       case 'pickup': {
         const m = app.data.heroParty.members.find((x) => x.uid === d.unit.memberUid);
-        if (m) { m.loot = m.loot || {}; m.loot[d.itemId] = (m.loot[d.itemId] || 0) + 1; app.save(); }
+        if (m) {
+          m.loot = m.loot || {};
+          const key = G.Game.lootKey(d.itemId, d.tier, d.prefix);
+          m.loot[key] = (m.loot[key] || 0) + 1;
+          app.save();
+        }
         log(`${d.unit.name} picks up ${d.name}`, 'loot');
         break;
       }

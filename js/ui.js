@@ -229,8 +229,18 @@
       if (head) head.textContent = `Loot · ${n}`;
       el.innerHTML = '';
       el.append(ids.length
-        ? G.h('ul', { class: 'stash' }, ids.map((id) => G.h('li', {}, G.h('span', {}, this.app.items[id] ? this.app.items[id].name : id), G.h('span', { class: 'muted' }, '×' + loot[id]))))
+        ? G.h('ul', { class: 'stash' }, ids.map((id) => this.lootLine(id, loot[id])))
         : G.h('p', { class: 'muted' }, 'None'));
+    }
+
+    // One stacked loot line: color swatch, name (with prefix), count.
+    lootLine(key, n) {
+      const q = G.Game.parseLootKey(key), R = this.app.game.config.rarity;
+      const t = R.tiers[Math.max(0, Math.min(R.tiers.length - 1, q.tier))];
+      const it = this.app.items[q.itemId], base = it ? it.name : q.itemId;
+      return G.h('li', { title: t.name },
+        G.h('span', {}, G.h('i', { class: 'swatch', style: `background:${t.color}` }), (q.prefix ? q.prefix + ' ' : '') + base),
+        G.h('span', { class: 'muted' }, '×' + n));
     }
 
     renderStash() {
@@ -245,10 +255,7 @@
       el.dataset.sig = sig;
       el.innerHTML = '';
       if (!ids.length) { el.innerHTML = '<p class="muted">Empty</p>'; return; }
-      const list = G.h('ul', { class: 'stash' }, ids.map((id) => {
-        const it = app.items[id];
-        return G.h('li', {}, G.h('span', {}, it ? it.name : id), G.h('span', { class: 'muted' }, '×' + total[id]));
-      }));
+      const list = G.h('ul', { class: 'stash' }, ids.map((id) => this.lootLine(id, total[id])));
       el.append(list);
     }
 
