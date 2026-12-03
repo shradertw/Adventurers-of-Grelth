@@ -181,7 +181,7 @@
       const { app } = this;
       const uses = (o) => o && (o.weapon === id || (o.armor && Object.values(o.armor).includes(id)));
       return Object.values(app.data.templates).some(uses) ||
-        [...app.data.heroParty.members, ...app.enemyParty.members].some((m) => uses(m.overrides));
+        [...app.data.playerParty.members, ...app.enemyParty.members].some((m) => uses(m.overrides));
     }
 
     remove(id) {

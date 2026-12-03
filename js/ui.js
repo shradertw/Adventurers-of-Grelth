@@ -6,7 +6,7 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // Order used for swiping. Debug sits in the bottom strip, outside this order.
-  const SWIPE_TABS = ['party', 'enemies', 'log', 'stats', 'items', 'settings'];
+  const SWIPE_TABS = ['player-party', 'enemy-party', 'log', 'stats', 'items', 'settings'];
 
   class UI {
     constructor(app) {
@@ -15,13 +15,13 @@
       this.toggle = $('#menu-toggle');
       this.popup = $('#popup');
       this.logList = $('#log-list');
-      this.state = { menuOpen: false, tab: 'party', editing: '' };
+      this.state = { menuOpen: false, tab: 'player-party', editing: '' };
 
       this.bindMenu();
       this.bindSwipe();
       this.bindSettings();
       this.bindActions();
-      this.setTab(app.settings.lastTab || 'party', 0);
+      this.setTab(app.settings.lastTab || 'player-party', 0);
       if (app.settings.menuOpen) this.setMenu(true);
     }
 
@@ -163,8 +163,8 @@
     refresh(force) {
       if (!this.state.menuOpen || !this.app.debug) return; // not fully started yet
       const tab = this.state.tab;
-      if (tab === 'party') this.renderUnits('party', 'hero');
-      else if (tab === 'enemies') this.renderUnits('enemies', 'enemy');
+      if (tab === 'player-party') this.renderUnits('player-party', 'friendly');
+      else if (tab === 'enemy-party') this.renderUnits('enemy-party', 'enemy');
       else if (tab === 'stats') { this.renderStats(); if (force && this.app.statsUI) this.app.statsUI.render(); }
       else if (tab === 'debug') this.app.debug.refresh(force);
     }
@@ -177,7 +177,7 @@
       if (team === 'enemy') {
         title.textContent = `Power ${G.Party.cost(app.enemyParty.members, app.templates)}/${app.encounter.allowance}`;
       } else {
-        title.textContent = `${app.data.heroParty.name} · ${app.data.heroParty.members.length}`;
+        title.textContent = `${app.data.playerParty.name} · ${app.data.playerParty.members.length}`;
         this.renderStash();
       }
       const el = $(`[data-cards="${team}"]`);
@@ -194,7 +194,7 @@
         if (!card) continue;
         card.classList.toggle('dead', !u.alive);
         const set = (k, v) => { const n = card.querySelector(`[data-v="${k}"]`); if (n && n.textContent !== String(v)) n.textContent = v; };
-        const status = !u.alive ? (u.team === 'hero' ? 'out' : 'dead')
+        const status = !u.alive ? (u.team === 'friendly' ? 'out' : 'dead')
           : u.down > 0 ? 'down' : u.stunned > 0 ? 'stunned' : u.disarmed > 0 ? 'disarmed' : u.action;
         set('action', status);
         set('hp', `${fmt(u.hp)}/${u.maxHp}`);
@@ -207,7 +207,7 @@
         set('target', tg ? tg.name : '–');
         if (G.Exp && u.famXp) set('famw', (+G.Exp.weaponM(u, app.game.config).toFixed(3)).toString());
         set('kills', u.kills);
-        if (u.team === 'hero') this.renderLoot(card, u);
+        if (u.team === 'friendly') this.renderLoot(card, u);
         set('dealt', u.damageDealt);
         const bar = card.querySelector('[data-v="hpbar"]');
         if (bar) bar.style.width = Math.max(0, (u.hp / u.maxHp) * 100) + '%';
@@ -218,7 +218,7 @@
     renderLoot(card, u) {
       const el = card.querySelector('[data-loot]');
       if (!el) return;
-      const m = this.app.data.heroParty.members.find((x) => x.uid === u.memberUid);
+      const m = this.app.data.playerParty.members.find((x) => x.uid === u.memberUid);
       const loot = (m && m.loot) || {};
       const ids = Object.keys(loot).filter((id) => loot[id] > 0);
       const sig = ids.map((id) => id + ':' + loot[id]).join(',');
@@ -249,7 +249,7 @@
       if (!el) return;
       // Party total = sum of every member's loot.
       const total = {};
-      for (const m of app.data.heroParty.members) for (const [id, n] of Object.entries(m.loot || {})) if (n > 0) total[id] = (total[id] || 0) + n;
+      for (const m of app.data.playerParty.members) for (const [id, n] of Object.entries(m.loot || {})) if (n > 0) total[id] = (total[id] || 0) + n;
       const ids = Object.keys(total);
       const sig = ids.map((id) => id + ':' + total[id]).join(',');
       if (el.dataset.sig === sig && el.childElementCount) return;
@@ -330,19 +330,19 @@
             ['Last', '', 'last'], ['Kills', u.kills, 'kills'], ['Dealt', u.damageDealt, 'dealt'],
           ]),
           weapon, rangedSec, attacks, armor, body, this.expSection(u, det, kv, key),
-          u.team === 'hero' ? det('l:' + key, 'sub', h('span', { 'data-v': 'lootn' }, 'Loot'), h('div', { 'data-loot': '' })) : null));
+          u.team === 'friendly' ? det('l:' + key, 'sub', h('span', { 'data-v': 'lootn' }, 'Loot'), h('div', { 'data-loot': '' })) : null));
       card.dataset.uid = u.id;
       card.style.borderLeftColor = u.color;
       return card;
     }
 
-    // Focus: heroes get dropdowns (saved on the member, applied now); enemies show text.
+    // Focus: player units get dropdowns (saved on the member, applied now); enemy units show text.
     focusRow(u) {
       const h = G.h, T = G.Targeting, app = this.app;
-      if (u.team !== 'hero') {
+      if (u.team !== 'friendly') {
         return h('div', { class: 'focus-row muted' }, `Focus ${T.FOCUS_LABELS[u.focus] || 'Optimal'}${u.focusMod && u.focusMod !== 'any' ? ' · ' + T.MOD_LABELS[u.focusMod] : ''}`);
       }
-      const m = app.data.heroParty.members.find((x) => x.uid === u.memberUid);
+      const m = app.data.playerParty.members.find((x) => x.uid === u.memberUid);
       const sel = (key, list, labels) => {
         const el = h('select', {}, list.map((o) => h('option', { value: o, selected: o === (u[key] || list[0]) }, labels[o])));
         el.addEventListener('change', () => {
@@ -368,7 +368,7 @@
       for (const mat of [...new Set((u.armorData || []).map((p) => p.material))]) {
         rows.push([`Material · ${mat}`, f2(X.mult(X.xp(u, 'material', mat), u.E, cfg))]);
       }
-      for (const [k, xp] of Object.entries(u.famXp.enemy)) rows.push([`Enemy · ${k}`, f2(X.mult(xp, u.E, cfg))]);
+      for (const [k, xp] of Object.entries(u.famXp.unit)) rows.push([`Enemy · ${k}`, f2(X.mult(xp, u.E, cfg))]);
       for (const [k, xp] of Object.entries(u.famXp.family)) rows.push([`Family · ${k}`, f2(X.mult(xp, u.E, cfg))]);
       return det('x:' + key, 'sub', `Experience · ${f2(u.E)}`, kv(rows));
     }
@@ -379,7 +379,7 @@
       const acc = s.attacks ? (((s.attacks - s.misses) / s.attacks) * 100).toFixed(1) + '%' : '–';
       const rows = [
         ['Battles', s.battles], ['Victories', s.victories], ['Defeats', s.defeats], ['Win rate', rate],
-        ['Enemies killed', s.enemiesKilled], ['Knockouts', s.heroDeaths],
+        ['Enemies killed', s.unitsKilled], ['Knockouts', s.playerUnitDeaths],
         ['Knockdowns', s.knockdowns || 0], ['Disarms', s.disarms || 0], ['Stuns', s.stuns || 0], ['Crits', s.crits || 0],
         ['Damage dealt', s.damageDealt], ['Damage taken', s.damageTaken],
         ['Attacks', s.attacks], ['Hit rate', acc], ['Sim time', fmt(s.simTime) + 's'],

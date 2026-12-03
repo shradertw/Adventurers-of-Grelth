@@ -65,7 +65,7 @@
     focusMember(team, uid) {
       const ui = this.app.ui;
       if (!ui.state.menuOpen) ui.setMenu(true);
-      ui.setTab(team === 'hero' ? 'party' : 'enemies');
+      ui.setTab(team === 'friendly' ? 'player-party' : 'enemy-party');
       this.open_.add('m:' + uid);
       this.open(team);
       const el = document.querySelector(`[data-key="m:${uid}"]`);
@@ -132,7 +132,7 @@
     }
 
     buildPartyName() {
-      const p = this.app.data.heroParty;
+      const p = this.app.data.playerParty;
       return h('label', { class: 'num row' }, 'Name ',
         h('input', { type: 'text', value: p.name, onchange: (e) => { p.name = e.target.value; this.changed(); } }));
     }
@@ -281,7 +281,7 @@
         if (k === 'shape') {
           input = h('select', {}, ['circle', 'square'].map((s) => h('option', { value: s, selected: s === v }, s)));
         } else if (k === 'team') {
-          input = h('select', {}, ['hero', 'enemy'].map((s) => h('option', { value: s, selected: s === v }, s)));
+          input = h('select', {}, ['friendly', 'enemy'].map((s) => h('option', { value: s, selected: s === v }, s)));
         } else if (k === 'focus' || k === 'focusMod') {
           const T = G.Targeting, list = k === 'focus' ? T.FOCUS : T.MODS, lab = k === 'focus' ? T.FOCUS_LABELS : T.MOD_LABELS;
           input = h('select', {}, list.map((o) => h('option', { value: o, selected: o === v }, lab[o])));
@@ -402,7 +402,7 @@
     }
 
     deleteTemplate(id) {
-      const used = [...this.app.data.heroParty.members, ...this.app.enemyParty.members].some((m) => m.template === id);
+      const used = [...this.app.data.playerParty.members, ...this.app.enemyParty.members].some((m) => m.template === id);
       if (used) { this.status('In use'); return; }
       delete this.app.data.templates[id];
       for (const enc of this.app.data.location.encounters) enc.pool = enc.pool.filter((p) => p !== id);

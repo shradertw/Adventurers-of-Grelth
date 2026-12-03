@@ -8,15 +8,17 @@
     autoRestart: false,
     autoRestartDelay: 3,
     menuOpen: false,
-    lastTab: 'party',
+    lastTab: 'player-party',
   };
 
+  // Older saves use old terms (team 'hero', heroParty, ...); renamed on load.
   function load() {
-    try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; }
+    try { return G.Party.migrateTerms(JSON.parse(localStorage.getItem(SAVE_KEY)) || {}); } catch { return {}; }
   }
 
   // 3: saves store diffs from base. 4: power costs x5-ish (Rat 1, Imp 5, Grunt 10, Ogre 20).
-  const DATA_VERSION = 4;
+  // 5: 'hero' team -> 'friendly', heroParty -> playerParty, familiarity 'enemy' -> 'unit'.
+  const DATA_VERSION = 5;
 
   // Saved data merged over defaults. Saves (v3+) store only fields changed from
   // the base templates/items, so base updates reach existing saves. Older saves
@@ -24,14 +26,14 @@
   // to keep only the fields the user actually edited.
   function loadData(saved) {
     const cfg = G.CONFIG, d = saved.data || {};
-    const legacy = (d.version || 0) < 3 ? (G.LEGACY_BASE || { unitTemplates: {}, itemTemplates: {} }) : null;
+    const legacy = (d.version || 0) < 3 ? Party.migrateTerms(G.LEGACY_BASE || { unitTemplates: {}, itemTemplates: {} }) : null;
     const delta = (oldBase, entry) => (legacy ? Party.diff(oldBase || {}, entry) : entry);
 
     const templates = Party.clone(cfg.unitTemplates);
     for (const [id, t] of Object.entries(d.templates || {})) {
       const base = cfg.unitTemplates[id];
       if (base) templates[id] = Party.migrate(Party.merge(base, delta(legacy && legacy.unitTemplates[id], t)), base);
-      else templates[id] = Party.migrate(Party.clone(t), t.team === 'hero' ? cfg.unitTemplates.adventurer : cfg.unitTemplates.grunt);
+      else templates[id] = Party.migrate(Party.clone(t), t.team === 'friendly' ? cfg.unitTemplates.adventurer : cfg.unitTemplates.grunt);
     }
 
     const items = Party.clone(cfg.itemTemplates);
@@ -40,11 +42,11 @@
       items[id] = base ? Party.merge(base, delta(legacy && legacy.itemTemplates[id], it)) : Party.clone(it);
     }
 
-    const heroParty = d.heroParty || {
-      name: cfg.defaults.heroParty.name,
-      members: cfg.defaults.heroParty.members.map((m) => Party.newMember(m.template)),
+    const playerParty = d.playerParty || {
+      name: cfg.defaults.playerParty.name,
+      members: cfg.defaults.playerParty.members.map((m) => Party.newMember(m.template)),
     };
-    heroParty.members.forEach((m) => {
+    playerParty.members.forEach((m) => {
       m.overrides = Party.migrate(m.overrides || {});
       if (!m.uid) m.uid = Party.uid();
     });
@@ -67,13 +69,13 @@
     });
     // Looted items: { itemId: count }, kept across battles.
     // Personal loot per member: { itemId: count }. The old party stash moves to the first member.
-    heroParty.members.forEach((m) => { if (!m.loot || typeof m.loot !== 'object') m.loot = {}; });
-    if (d.stash && heroParty.members[0]) {
-      const l = heroParty.members[0].loot;
+    playerParty.members.forEach((m) => { if (!m.loot || typeof m.loot !== 'object') m.loot = {}; });
+    if (d.stash && playerParty.members[0]) {
+      const l = playerParty.members[0].loot;
       for (const [id, n] of Object.entries(d.stash)) if (n > 0) l[id] = (l[id] || 0) + Math.floor(n);
     }
     // Plain item-id keys (before quality) become White stacks.
-    for (const m of heroParty.members) {
+    for (const m of playerParty.members) {
       for (const k of Object.keys(m.loot)) {
         if (k.includes('|')) continue;
         const key = G.Game.lootKey(k, 1, '');
@@ -81,12 +83,12 @@
         delete m.loot[k];
       }
     }
-    return { templates, items, heroParty, location };
+    return { templates, items, playerParty, location };
   }
 
   // Base entries saved as diffs; custom entries in full.
   function serializeData(data) {
-    const cfg = G.CONFIG, out = { version: DATA_VERSION, templates: {}, items: {}, heroParty: data.heroParty, location: data.location };
+    const cfg = G.CONFIG, out = { version: DATA_VERSION, templates: {}, items: {}, playerParty: data.playerParty, location: data.location };
     for (const [id, t] of Object.entries(data.templates)) {
       const base = cfg.unitTemplates[id];
       const v = base ? Party.diff(base, t) : t;
@@ -102,7 +104,7 @@
 
   const saved = load();
   let savedStats = {};
-  try { savedStats = JSON.parse(localStorage.getItem(STATS_KEY)) || {}; } catch {}
+  try { savedStats = Party.migrateTerms(JSON.parse(localStorage.getItem(STATS_KEY)) || {}); } catch {}
   const game = new G.Game(G.CONFIG, {
     stats: Object.assign(G.Game.emptyStats(), saved.stats || {}),
   });
@@ -130,7 +132,7 @@
       const list = app.data.location.encounters;
       return list[Math.min(app.runtime.encounterIndex, list.length - 1)];
     },
-    party(team) { return team === 'hero' ? app.data.heroParty : app.enemyParty; },
+    party(team) { return team === 'friendly' ? app.data.playerParty : app.enemyParty; },
 
     save() {
       try {
@@ -149,10 +151,10 @@
     respawn(newBattle = true) {
       const T = app.templates, cfg = game.config;
       game.itemLib = app.items;
-      Party.layout(app.data.heroParty.members, 'hero', T, cfg);
+      Party.layout(app.data.playerParty.members, 'friendly', T, cfg);
       Party.layout(app.enemyParty.members, 'enemy', T, cfg);
       game.reset([
-        ...Party.spawnList(app.data.heroParty.members, T, 'hero', app.items, cfg),
+        ...Party.spawnList(app.data.playerParty.members, T, 'friendly', app.items, cfg),
         ...Party.spawnList(app.enemyParty.members, T, 'enemy', app.items, cfg),
       ], newBattle, app.data.location.rooms);
       if (!newBattle) app.recorder.current = null; // Edit Mode re-placements aren't recorded
@@ -173,7 +175,7 @@
     },
 
     resetLoot() {
-      for (const m of app.data.heroParty.members) m.loot = {};
+      for (const m of app.data.playerParty.members) m.loot = {};
       app.save();
       app.ui.refresh(true);
     },
@@ -246,7 +248,7 @@
       case 'looting': log('Enemies cleared', 'start'); break;
       case 'chestOpen': log(`${d.unit.name} opens ${d.chest.name}` + (d.items.length ? '' : ' · empty'), 'loot'); break;
       case 'pickup': {
-        const m = app.data.heroParty.members.find((x) => x.uid === d.unit.memberUid);
+        const m = app.data.playerParty.members.find((x) => x.uid === d.unit.memberUid);
         if (m) {
           m.loot = m.loot || {};
           const key = G.Game.lootKey(d.itemId, d.tier, d.prefix);
@@ -256,14 +258,14 @@
         log(`${d.unit.name} picks up ${d.name}`, 'loot');
         break;
       }
-      case 'death': log(d.unit.team === 'hero' ? `${d.unit.name} is knocked out` : `${d.unit.name} dies`, d.unit.team === 'hero' ? 'defeat' : ''); break;
-      case 'empty': if (!app.edit.on) log(!d.heroes ? 'Party empty' : 'No enemies', 'defeat'); break;
+      case 'death': log(d.unit.team === 'friendly' ? `${d.unit.name} is knocked out` : `${d.unit.name} dies`, d.unit.team === 'friendly' ? 'defeat' : ''); break;
+      case 'empty': if (!app.edit.on) log(!d.friendlyUnits ? 'Party empty' : 'No enemies', 'defeat'); break;
       case 'battleEnd':
         log(d.result === 'victory' ? 'Victory' : 'Defeat', d.result);
-        // Heroes keep everything they learned, won or knocked out.
+        // Player units keep everything they learned, won or knocked out.
         for (const u of game.units) {
-          if (u.team !== 'hero') continue;
-          const m = app.data.heroParty.members.find((x) => x.uid === u.memberUid);
+          if (u.team !== 'friendly') continue;
+          const m = app.data.playerParty.members.find((x) => x.uid === u.memberUid);
           if (m) G.Exp.applyProgress(m, u, game.config);
         }
         app.runtime.restartTimer = 0;

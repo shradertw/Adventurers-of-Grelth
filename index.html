@@ -49,8 +49,8 @@
 
   <section id="menu" class="menu" hidden>
     <nav class="tabs" role="tablist">
-      <button class="tab" role="tab" data-tab="party">Party</button>
-      <button class="tab" role="tab" data-tab="enemies">Enemies</button>
+      <button class="tab" role="tab" data-tab="player-party">Party</button>
+      <button class="tab" role="tab" data-tab="enemy-party">Enemies</button>
       <button class="tab" role="tab" data-tab="log">Log</button>
       <button class="tab" role="tab" data-tab="stats">Stats</button>
       <button class="tab" role="tab" data-tab="items">Items</button>
@@ -58,16 +58,16 @@
     </nav>
 
     <div class="tab-body" id="tab-body">
-      <div class="panel" data-panel="party">
+      <div class="panel" data-panel="player-party">
         <div class="view">
-          <div class="panel-head"><span class="ph-title" data-title="hero"></span><button class="btn small" data-action="edit-party" data-team="hero">Edit Party</button></div>
-          <div data-cards="hero"></div>
+          <div class="panel-head"><span class="ph-title" data-title="friendly"></span><button class="btn small" data-action="edit-party" data-team="friendly">Edit Party</button></div>
+          <div data-cards="friendly"></div>
           <div class="panel-head sub"><h3>Stash</h3></div>
           <div data-stash></div>
         </div>
-        <div class="editor-host" data-editor="hero"></div>
+        <div class="editor-host" data-editor="friendly"></div>
       </div>
-      <div class="panel" data-panel="enemies">
+      <div class="panel" data-panel="enemy-party">
         <div class="view">
           <div class="panel-head"><span class="ph-title" data-title="enemy"></span><button class="btn small" data-action="edit-party" data-team="enemy">Edit Party</button></div>
           <div data-cards="enemy"></div>

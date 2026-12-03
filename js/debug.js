@@ -22,7 +22,7 @@
         ['units', () => game.units],
         ['edit', () => app.edit],
         ['camera', () => app.camera],
-        ['heroParty', () => app.data.heroParty],
+        ['playerParty', () => app.data.playerParty],
         ['enemyParty', () => app.enemyParty],
         ['location', () => app.data.location],
         ['chests', () => game.chests],
@@ -88,7 +88,7 @@
       }
       btn('Reset', () => app.resetBattle());
       btn('Kill enemies', () => app.game.killTeam('enemy'));
-      btn('Kill party', () => app.game.killTeam('hero'));
+      btn('Kill party', () => app.game.killTeam('friendly'));
       btn('Reset Loot', () => app.resetLoot());
 
       return this.buildEditControls(wrap);
@@ -104,7 +104,7 @@
         onclick: () => { e.mode = m; e.selected = ''; app.editMode.closeInspector(); this.build(); },
       }, label);
       const teamSel = h('select', { onchange: (ev) => { e.addTeam = ev.target.value; e.addTemplate = ''; this.build(); } },
-        ['hero', 'enemy'].map((t) => h('option', { value: t, selected: t === e.addTeam }, t)));
+        ['friendly', 'enemy'].map((t) => h('option', { value: t, selected: t === e.addTeam }, t)));
       const tpls = Object.entries(app.templates).filter(([, t]) => t.team === e.addTeam);
       if (!tpls.some(([id]) => id === e.addTemplate)) e.addTemplate = tpls.length ? tpls[0][0] : '';
       const tplSel = h('select', { onchange: (ev) => { e.addTemplate = ev.target.value; } },
@@ -189,7 +189,7 @@
       else v = b.input.value;
       obj[b.key] = v;
       if (b.section === 'settings') { this.app.save(); this.app.ui.syncSettings(); }
-      if (['stats', 'heroParty', 'location', 'templates', 'items'].includes(b.section)) this.app.save();
+      if (['stats', 'playerParty', 'location', 'templates', 'items'].includes(b.section)) this.app.save();
       if (b.section === 'config' && b.key === 'size') this.app.renderer.resize();
     }
 

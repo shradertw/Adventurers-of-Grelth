@@ -20,7 +20,7 @@
         time: 0,          // seconds since battle start (sim time)
         phase: 'idle',    // idle | starting | fighting | ended
         result: '',       // '' | victory | defeat
-        looting: false,   // enemies dead, chests still closed
+        looting: false,   // enemy units dead, chests still closed
         speed: 1,         // sim speed multiplier
         paused: false,
         endedAt: 0,       // sim time when battle ended
@@ -45,8 +45,8 @@
         battles: 0,
         victories: 0,
         defeats: 0,
-        enemiesKilled: 0,
-        heroDeaths: 0,
+        unitsKilled: 0,
+        playerUnitDeaths: 0,
         damageDealt: 0,
         damageTaken: 0,
         attacks: 0,
@@ -92,11 +92,11 @@
 
       for (const s of spawns) this.spawn(s.def, s.x, s.y, s.memberUid);
 
-      const heroes = this.units.some((u) => u.team === 'hero');
-      const enemies = this.units.some((u) => u.team === 'enemy');
-      if (!heroes || !enemies) {
+      const friendlyUnits = this.units.some((u) => u.team === 'friendly');
+      const enemyUnits = this.units.some((u) => u.team === 'enemy');
+      if (!friendlyUnits || !enemyUnits) {
         this.state.phase = 'idle';
-        this.emit('empty', { heroes, enemies });
+        this.emit('empty', { friendlyUnits, enemyUnits });
         return;
       }
       this.state.phase = 'starting';
@@ -113,7 +113,7 @@
         x, y,
         spawnX: x,
         spawnY: y,
-        facing: def.team === 'hero' ? -Math.PI / 2 : Math.PI / 2,
+        facing: def.team === 'friendly' ? -Math.PI / 2 : Math.PI / 2,
         alive: true,
         targetId: 0,
         action: 'idle',     // idle | moving | backing | attacking | down | stunned | dead
@@ -134,8 +134,8 @@
         vx: 0, vy: 0,       // knockback
         wantsSpace: false,
         stuckTime: 0, lastGap: Infinity, avoidId: 0, avoidTime: 0,
-        grabId: 0,          // floor item this hero is pulling in
-        chestId: '',        // chest this hero is walking to
+        grabId: 0,          // floor item this unit is pulling in
+        chestId: '',        // chest this unit is walking to
         pickupTime: 0,      // seconds left paused after a pickup
         kills: 0,
         damageDealt: 0,
@@ -266,10 +266,10 @@
       if (u.down > 0) { u.action = 'down'; return; }
       if (u.stunned > 0) { u.action = 'stunned'; return; }
 
-      const foes = this.living(u.team === 'hero' ? 'enemy' : 'hero');
+      const foes = this.living(u.team === 'friendly' ? 'enemy' : 'friendly');
       if (!foes.length) {
         u.targetId = 0;
-        if (u.team === 'hero' && this.state.looting) this.loot(u, dt);
+        if (u.team === 'friendly' && this.state.looting) this.loot(u, dt);
         else u.action = 'idle';
         return;
       }
@@ -353,7 +353,7 @@
 
     standing(u) { return u.alive && !(u.down > 0) && !(u.stunned > 0); }
 
-    // Chest claims: a claim lasts while its hero can act and still walks to that chest.
+    // Chest claims: a claim lasts while its unit can act and still walks to that chest.
     validateClaims() {
       for (const c of this.chests) {
         if (!c.openerId) continue;
@@ -362,12 +362,12 @@
       }
     }
 
-    // Heroes with nothing to do and an empty floor pick chests: closest hero-chest
+    // Friendly units with nothing to do and an empty floor pick chests: closest unit-chest
     // pairs claim unclaimed chests first; the rest head for their nearest claimed chest.
     pickChests() {
       const closed = this.chests.filter((c) => !c.open);
       if (!closed.length) return;
-      const free = this.living('hero').filter((u) => this.standing(u) && !u.chestId && !u.grabId && !(u.pickupTime > 0));
+      const free = this.living('friendly').filter((u) => this.standing(u) && !u.chestId && !u.grabId && !(u.pickupTime > 0));
       const open = closed.filter((c) => !c.openerId);
       while (free.length && open.length) {
         let bu = -1, bc = -1, bd = Infinity;
@@ -384,7 +384,7 @@
       }
     }
 
-    // After the fight. A hero walking to a closed chest ignores loot on the way and
+    // After the fight. A unit walking to a closed chest ignores loot on the way and
     // opens it on touch (claimer or not). Otherwise it clears the floor by nearest
     // landed item (first grab wins), then picks the next chest.
     loot(u, dt) {
@@ -420,9 +420,9 @@
     }
 
     // A chest just opened: helpers walking to someone else's closed chest switch to
-    // its loot only if some of it lands closer. A hero that claimed its chest keeps going.
+    // its loot only if some of it lands closer. A unit that claimed its chest keeps going.
     divertToLoot(opened, drops) {
-      for (const u of this.living('hero')) {
+      for (const u of this.living('friendly')) {
         if (!u.chestId || u.chestId === opened.id) continue;
         const c = this.chests.find((x) => x.id === u.chestId);
         if (!c || c.open || !drops.length || c.openerId === u.id) continue;
@@ -432,7 +432,7 @@
       }
     }
 
-    // Start pulling an item in; it's locked to this hero.
+    // Start pulling an item in; it's locked to this unit.
     grab(u, f) {
       f.grabBy = u.id;
       f.gx = f.x; f.gy = f.y; f.gt = 0;
@@ -674,7 +674,7 @@
       }
     }
 
-    // Move projectiles; the first enemy on the path (allies are passed through)
+    // Move projectiles; the first enemy unit on the path (allies are passed through)
     // rolls to dodge. A dodged projectile keeps flying.
     updateProjectiles(dt) {
       const cfg = this.config, pad = cfg.combat.projectileHitPad, keep = [];
@@ -803,7 +803,7 @@
 
       if (attacker) {
         attacker.damageDealt += dealt;
-        if (attacker.team === 'hero') this.stats.damageDealt += dealt;
+        if (attacker.team === 'friendly') this.stats.damageDealt += dealt;
         else this.stats.damageTaken += dealt;
       }
 
@@ -817,26 +817,26 @@
           attacker.kills += 1;
           if (this.config.experience) {
             const g = this.config.experience.gain;
-            Exp().gain(attacker, 'enemy', target.templateId, g.kill);
+            Exp().gain(attacker, 'unit', target.templateId, g.kill);
             Exp().gain(attacker, 'family', target.family, g.killFamily);
           }
         }
-        if (target.team === 'enemy') this.stats.enemiesKilled += 1;
-        else this.stats.heroDeaths += 1;
+        if (target.team === 'enemy') this.stats.unitsKilled += 1;
+        else this.stats.playerUnitDeaths += 1;
         this.emit('death', { unit: target, killer: attacker });
         if (this.state.phase === 'fighting' || this.state.phase === 'starting') this.checkEnd();
       }
     }
 
-    // Victory: every room cleared and every chest open. Defeat: whole hero party knocked out.
+    // Victory: every room cleared and every chest open. Defeat: whole friendly party knocked out.
     checkEnd() {
       const s = this.state;
       if (s.phase === 'ended' || s.phase === 'idle') return;
-      const heroes = this.living('hero').length;
-      const enemies = this.living('enemy').length;
-      if (heroes && enemies) return;
-      if (heroes) {
-        // All units fight in the current room (the first), so no enemies = room cleared.
+      const friendlyUnits = this.living('friendly').length;
+      const enemyUnits = this.living('enemy').length;
+      if (friendlyUnits && enemyUnits) return;
+      if (friendlyUnits) {
+        // All units fight in the current room (the first), so no enemy units = room cleared.
         if (this.rooms[0]) this.rooms[0].cleared = true;
         const closed = this.chests.filter((c) => !c.open).length;
         if (closed || this.floor.length || this.rooms.some((r) => !r.cleared)) {
@@ -845,11 +845,11 @@
         }
       }
       s.phase = 'ended';
-      s.result = heroes ? 'victory' : 'defeat';
+      s.result = friendlyUnits ? 'victory' : 'defeat';
       for (const u of this.living()) if (['looting', 'opening', 'grabbing', 'picking up'].includes(u.action)) u.action = 'idle';
       s.endedAt = s.time;
       this.stats.battles += 1;
-      if (heroes) this.stats.victories += 1; else this.stats.defeats += 1;
+      if (friendlyUnits) this.stats.victories += 1; else this.stats.defeats += 1;
       this.emit('battleEnd', { result: s.result, battle: s.battle, time: s.time });
     }
 

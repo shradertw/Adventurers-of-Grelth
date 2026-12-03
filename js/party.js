@@ -8,8 +8,8 @@
 (function (root) {
   const Combat = () => (typeof window !== 'undefined' ? window.G.Combat : require('./combat.js').Combat);
   const Exp = () => (typeof window !== 'undefined' ? window.G.Exp : require('./experience.js').Exp);
-  const FAM_CATS = ['weapon', 'material', 'enemy', 'family'];
-  const emptyFam = () => ({ weapon: {}, material: {}, enemy: {}, family: {} });
+  const FAM_CATS = ['weapon', 'material', 'unit', 'family'];
+  const emptyFam = () => ({ weapon: {}, material: {}, unit: {}, family: {} });
 
   const NUM_FIELDS = ['cost', 'maxHp', 'strength', 'dexterity', 'finesse', 'endurance', 'dodge', 'moveSpeed', 'radius', 'experience'];
   const STR_FIELDS = ['name', 'team', 'family', 'shape', 'color', 'sprite', 'weapon', 'ranged', 'focus', 'focusMod'];
@@ -87,8 +87,8 @@
     // Centered rows; highest cost in the back line (nearest own wall).
     layout(members, team, templates, config) {
       const S = config.room.size, w = config.room.wallThickness, f = config.formation;
-      const dir = team === 'hero' ? -1 : 1;            // toward room center
-      let y = team === 'hero' ? S - w - f.backMargin : w + f.backMargin;
+      const dir = team === 'friendly' ? -1 : 1;            // toward room center
+      let y = team === 'friendly' ? S - w - f.backMargin : w + f.backMargin;
       const avail = S - 2 * (w + f.sideMargin);
 
       const auto = members
@@ -194,7 +194,7 @@
       if (obj.tendencies && typeof obj.tendencies === 'object') {
         for (const k of TENDENCY_KEYS) { const v = Number(obj.tendencies[k]); if (Number.isFinite(v)) t.tendencies[k] = v; }
       }
-      if (t.team !== 'hero' && t.team !== 'enemy') t.team = fallbackTeam || 'enemy';
+      if (t.team !== 'friendly' && t.team !== 'enemy') t.team = fallbackTeam || 'enemy';
       if (t.shape !== 'circle' && t.shape !== 'square') t.shape = 'circle';
       if (!FOCUS.includes(t.focus)) t.focus = 'optimal';
       if (!MODS.includes(t.focusMod)) t.focusMod = 'any';
@@ -204,6 +204,26 @@
 
     // Update a template/override object from an older save in place.
     // gearFrom: template whose weapon/armor fill in when missing.
+    // Rename old terms in saved/imported data: hero -> friendly (team), heroParty ->
+    // playerParty, familiarity 'enemy' -> 'unit', old stat and tab names. Safe to rerun.
+    migrateTerms(v, parentKey) {
+      if (Array.isArray(v)) return v.map((x) => Party.migrateTerms(x, parentKey));
+      if (!v || typeof v !== 'object') return v;
+      const KEYS = { heroParty: 'playerParty', enemiesKilled: 'unitsKilled', heroDeaths: 'playerUnitDeaths' };
+      const TABS = { party: 'player-party', enemies: 'enemy-party' };
+      const out = {};
+      for (const [k, x] of Object.entries(v)) {
+        let nk = KEYS[k] || k;
+        if (k === 'enemy' && ['familiarity', 'famXp', 'famGain'].includes(parentKey)) nk = 'unit';
+        let nx = Party.migrateTerms(x, nk);
+        if ((nk === 'team' || nk === 'addTeam') && nx === 'hero') nx = 'friendly';
+        if (nk === 'key' && typeof nx === 'string' && nx.startsWith('hero:')) nx = 'friendly:' + nx.slice(5);
+        if (nk === 'lastTab' && TABS[nx]) nx = TABS[nx];
+        out[nk] = nx;
+      }
+      return out;
+    },
+
     migrate(obj, gearFrom) {
       for (const k of OBSOLETE) delete obj[k];
       if (gearFrom) {
@@ -234,7 +254,7 @@
 
     // Accepts one unit or item object, an array of them, or { units: [...], items: [...] }.
     parseImport(text, fallbackTeam) {
-      const data = JSON.parse(text);
+      const data = Party.migrateTerms(JSON.parse(text));
       let list;
       if (Array.isArray(data)) list = data;
       else if (Array.isArray(data.units) || Array.isArray(data.items)) list = [...(data.units || []), ...(Array.isArray(data.items) ? data.items : [])];

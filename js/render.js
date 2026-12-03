@@ -184,7 +184,7 @@
 
     spawnMarker(u, editing, selected) {
       const ctx = this.ctx;
-      const color = u.team === 'hero' ? '#4fa3ff' : '#e05555';
+      const color = u.team === 'friendly' ? '#4fa3ff' : '#e05555';
       const r = u.radius + 1.5;
       ctx.strokeStyle = selected ? '#d8a24a' : color;
       ctx.globalAlpha = editing ? 0.9 : 0.35;

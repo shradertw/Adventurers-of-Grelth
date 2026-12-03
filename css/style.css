@@ -6,7 +6,7 @@
   --text: #ece3d4;
   --muted: #9c8f7c;
   --accent: #d8a24a;
-  --hero: #4fa3ff;
+  --friendly: #4fa3ff;
   --enemy: #e05555;
   --good: #5bd15b;
   --bad: #e05050;
@@ -172,7 +172,7 @@ input[type="text"] { width: 120px; }
 .card {
   background: var(--panel-2);
   border: 1px solid var(--line);
-  border-left: 4px solid var(--hero);
+  border-left: 4px solid var(--friendly);
   border-radius: 8px;
   padding: 10px 12px;
   margin-bottom: 10px;

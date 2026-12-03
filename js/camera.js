@@ -1,5 +1,5 @@
 // Camera: centers on the room when it fits on screen at the current zoom,
-// otherwise glides to the center of the standing heroes (all heroes if none
+// otherwise glides to the center of the standing friendly units (all of them if none
 // are standing). Zoom with the mouse wheel or a two-finger pinch.
 (function (G) {
   class Camera {
@@ -32,9 +32,9 @@
       const fits = room * scale <= renderer.cssW + 0.5 && room * scale <= renderer.cssH + 0.5;
       if (fits) { this.mode = 'room'; return { x: room / 2, y: room / 2 }; }
       this.mode = 'party';
-      const heroes = game.units.filter((u) => u.team === 'hero');
-      const standing = heroes.filter((u) => u.alive);
-      const set = standing.length ? standing : heroes;
+      const friendlyUnits = game.units.filter((u) => u.team === 'friendly');
+      const standing = friendlyUnits.filter((u) => u.alive);
+      const set = standing.length ? standing : friendlyUnits;
       if (!set.length) return { x: room / 2, y: room / 2 };
       return {
         x: set.reduce((s, u) => s + u.x, 0) / set.length,
