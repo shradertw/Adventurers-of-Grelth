@@ -9,7 +9,8 @@
 
     // Base unit templates. Edited/saved/imported copies live in the save data;
     // these are the defaults (and what "Reset" restores).
-    // cost: power cost. weapon: item id. armor: item id per slot ('' = none).
+    // cost: power cost. weapon: melee item id. ranged: ranged item id ('' = none).
+    // armor: item id per slot ('' = none).
     // focus / focusMod: who to attack (see targeting). Heroes can override per member.
     // endurance: stance recovery (see meters.stancePerEnd).
     // experience: base Experience (see experience block). family: creature family.
@@ -23,11 +24,11 @@
         name: 'Adventurer', team: 'hero', cost: 3,
         maxHp: 100, strength: 5, dexterity: 6, dodge: 8, endurance: 5, moveSpeed: 18, radius: 4,
         shape: 'circle', color: '#4fa3ff', sprite: '',
-        weapon: 'short-sword',
+        weapon: 'short-sword', ranged: 'bow',
         armor: { head: 'leather-cap', torso: 'leather-torso', arms: '', hands: 'leather-gloves', legs: 'leather-pants', feet: 'leather-boots' },
         focus: 'optimal', focusMod: 'any',
         experience: 1, family: 'human',
-        familiarity: { weapon: { sword: 9700 }, material: { leather: 9700 }, enemy: {}, family: {} },
+        familiarity: { weapon: { sword: 9700, bow: 9700 }, material: { leather: 9700 }, enemy: {}, family: {} },
         tendencies: { head: 1, torso: 1, arms: 1, hands: 1, legs: 1, feet: 1, slash: 1, thrust: 1, strike: 1, shove: 1, kick: 1 },
       },
       rat: {
@@ -45,22 +46,22 @@
         name: 'Imp', team: 'enemy', cost: 5,
         maxHp: 18, strength: 1, dexterity: 7, dodge: 10, endurance: 3, moveSpeed: 26, radius: 2.5,
         shape: 'square', color: '#c86be0', sprite: '',
-        weapon: 'claws',
+        weapon: 'claws', ranged: 'rock',
         armor: { head: '', torso: '', arms: '', hands: '', legs: '', feet: '' },
         focus: 'optimal', focusMod: 'any',
         experience: 1, family: 'demon',
-        familiarity: { weapon: { claws: 9700 }, material: {}, enemy: {}, family: {} },
+        familiarity: { weapon: { claws: 9700, thrown: 9700 }, material: {}, enemy: {}, family: {} },
         tendencies: { head: 0.6, torso: 0.9, arms: 1.1, hands: 1.3, legs: 1.3, feet: 1, slash: 1, thrust: 1, strike: 1, shove: 0.4, kick: 0.6 },
       },
       grunt: {
         name: 'Grunt', team: 'enemy', cost: 10,
         maxHp: 115, strength: 7, dexterity: 6, dodge: 7, endurance: 6, moveSpeed: 14, radius: 4,
         shape: 'square', color: '#e05555', sprite: '',
-        weapon: 'hand-axe',
+        weapon: 'hand-axe', ranged: 'javelin',
         armor: { head: '', torso: 'leather-torso', arms: '', hands: '', legs: 'leather-pants', feet: 'leather-boots' },
         focus: 'optimal', focusMod: 'any',
         experience: 1, family: 'goblinoid',
-        familiarity: { weapon: { axe: 9700 }, material: { leather: 9700 }, enemy: {}, family: {} },
+        familiarity: { weapon: { axe: 9700, thrown: 9700 }, material: { leather: 9700 }, enemy: {}, family: {} },
         tendencies: { head: 1.1, torso: 1.2, arms: 1, hands: 0.8, legs: 1, feet: 0.9, slash: 1, thrust: 1, strike: 1, shove: 1, kick: 1 },
       },
       ogre: {
@@ -88,6 +89,16 @@
       'hand-axe': { kind: 'weapon', name: 'Hand Axe', type: 'axe', damageBase: 2, diceCount: 1, diceSides: 6, attackValue: 3, deflect: 2, weight: 3, reach: 2.5, aoeRadius: 0 },
       log: { kind: 'weapon', name: 'Log', type: 'club', damageBase: 4, diceCount: 1, diceSides: 8, attackValue: 4, deflect: 1, weight: 8, reach: 3.5, aoeRadius: 6 },
       spear: { kind: 'weapon', name: 'Spear', type: 'spear', damageBase: 2, diceCount: 1, diceSides: 8, attackValue: 4, deflect: 3, weight: 3, reach: 4.5, aoeRadius: 0 },
+
+      // Ranged (kind weapon, ranged: true). Damage per projectile = damageBase + dice + str * strScale.
+      // Range is the gap to the target. attackTime = seconds per attack. spread in degrees.
+      bow: { kind: 'weapon', ranged: true, name: 'Bow', type: 'bow', verb: 'shoot', dtype: 'pierce', projectile: 'arrow', damageBase: 2, diceCount: 1, diceSides: 4, strScale: 0.5, attackValue: 4, rangeMin: 4, rangeMax: 25, projectileSpeed: 60, attackTime: 1.5, pellets: 1, spread: 0, stance: 0.5, weight: 1 },
+      crossbow: { kind: 'weapon', ranged: true, name: 'Crossbow', type: 'crossbow', verb: 'shoot', dtype: 'pierce', projectile: 'bolt', damageBase: 6, diceCount: 1, diceSides: 6, strScale: 0, attackValue: 5, rangeMin: 4, rangeMax: 60, projectileSpeed: 120, attackTime: 3, pellets: 1, spread: 0, stance: 0.6, weight: 3 },
+      flintlock: { kind: 'weapon', ranged: true, name: 'Flintlock', type: 'firearm', verb: 'shoot', dtype: 'pierce', projectile: 'bullet', damageBase: 10, diceCount: 1, diceSides: 8, strScale: 0, attackValue: 4, rangeMin: 2, rangeMax: 18, projectileSpeed: 250, attackTime: 3.5, pellets: 1, spread: 0, stance: 0.8, weight: 2 },
+      blunderbuss: { kind: 'weapon', ranged: true, name: 'Blunderbuss', type: 'firearm', verb: 'shoot', dtype: 'pierce', projectile: 'pellet', damageBase: 1, diceCount: 0, diceSides: 1, strScale: 0, attackValue: 3, rangeMin: 0, rangeMax: 10, projectileSpeed: 30, attackTime: 4, pellets: 10, spread: 10, stance: 0.4, weight: 4 },
+      rock: { kind: 'weapon', ranged: true, name: 'Rock', type: 'thrown', verb: 'throw', dtype: 'blunt', projectile: 'rock', damageBase: 1, diceCount: 1, diceSides: 3, strScale: 1, attackValue: 3, rangeMin: 0, rangeMax: 10, projectileSpeed: 25, attackTime: 1, pellets: 1, spread: 0, stance: 0.6, weight: 0 },
+      slingshot: { kind: 'weapon', ranged: true, name: 'Slingshot', type: 'sling', verb: 'shoot', dtype: 'blunt', projectile: 'stone', damageBase: 1, diceCount: 1, diceSides: 3, strScale: 0.5, attackValue: 4, rangeMin: 2, rangeMax: 30, projectileSpeed: 90, attackTime: 1.3, pellets: 1, spread: 0, stance: 0.5, weight: 0 },
+      javelin: { kind: 'weapon', ranged: true, name: 'Javelin', type: 'thrown', verb: 'throw', dtype: 'pierce', projectile: 'javelin', damageBase: 4, diceCount: 1, diceSides: 6, strScale: 1, attackValue: 4, rangeMin: 3, rangeMax: 30, projectileSpeed: 50, attackTime: 2, pellets: 1, spread: 0, stance: 0.7, weight: 2 },
 
       'leather-cap': { kind: 'armor', name: 'Leather Cap', slot: 'head', material: 'leather', coverage: ['head'], drFlat: 1, drPct: 0.1, resist: { sharp: 0.05, pierce: -0.05, blunt: 0 }, hindrance: 0.4 },
       'leather-torso': { kind: 'armor', name: 'Leather Torso', slot: 'torso', material: 'leather', coverage: ['torso', 'upperArm'], drFlat: 2, drPct: 0.15, resist: { sharp: 0.05, pierce: -0.05, blunt: 0 }, hindrance: 1 },
@@ -183,6 +194,9 @@
       maxDrPct: 0.75,       // cap on percent damage reduction
       minDrPct: -0.5,       // floor (resist can make armor worse than nothing)
       minDamage: 1,         // a hit always deals at least this much
+      projectileDodge: 0.5, // defense x (1 + this x seconds of flight): slow shots are easier to dodge
+      projectileHitPad: 0.3, // extra radius for projectile contact
+      projectileOvershoot: 1.3, // projectiles fly this x max range before vanishing
       downedDamage: 2.0,    // damage multiplier vs a downed unit
       downedDefense: 0.2,   // defense multiplier while downed
       turnRate: 7,          // radians per second
@@ -247,6 +261,8 @@
       backoffSpeed: 0.75,      // x move speed when stepping back to preferred range
       pressTo: 0.6,           // preferred spot in the primary attack's range band (0 = min, 1 = max)
       pressSpeed: 0.5,        // x move speed when pressing in while in range
+      rangedHold: 0.9,        // ranged units close to this x their max range, then hold and shoot
+      rangedPreference: 1.0,  // hold and shoot if ranged DPS >= melee DPS x this; else advance to melee
       stuckTime: 1.0,         // seconds without getting closer before trying another foe
       stuckProgress: 0.25,    // fraction of a step that counts as progress
       avoidTime: 2.5,         // seconds to prefer other foes after getting stuck

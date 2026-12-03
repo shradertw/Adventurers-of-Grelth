@@ -29,12 +29,13 @@
     evaluate(u, target, atk, zone, side, cfg) {
       const C = Combat(), z = cfg.body.zones[zone], m = cfg.meters, V = cfg.ai.value;
       const behind = AI.isBehind(u, target, cfg);
-      const p = C.hitChance(C.attackValue(u, atk) * Exp().attackFactor(u, target, cfg),
-        C.defenseValue(target, behind, cfg) * Exp().defenseFactor(target, u, zone, cfg) * z.hitDifficulty);
+      const p = AI.hitChance(u, target, atk, zone, behind, cfg);
 
       let raw = C.expectedRaw(u, atk, zone, cfg);
       if (zone === 'torso' && behind) raw *= z.critBehind;
-      let dmg = raw > 0 ? Math.max(cfg.combat.minDamage, (raw - target.zoneArmor[zone].drFlat) * (1 - target.zoneArmor[zone][atk.dtype])) : 0;
+      // Armor applies per projectile (blunderbuss pellets each lose flat DR).
+      const per = atk.kind === 'ranged' ? atk.pellets : 1;
+      let dmg = raw > 0 ? Math.max(cfg.combat.minDamage, (raw / per - target.zoneArmor[zone].drFlat) * (1 - target.zoneArmor[zone][atk.dtype])) * per : 0;
       if (target.down) dmg *= cfg.combat.downedDamage;
 
       const offK = side && side !== cfg.body.weaponSide ? cfg.body.offHand : 1;
@@ -58,6 +59,17 @@
     },
 
     // Stance damage scales with hit force and attacker/defender size.
+    // Chance one attack (or one projectile) lands. Ranged: slower flight = easier to dodge.
+    hitChance(u, target, atk, zone, behind, cfg, flight) {
+      const C = Combat(), z = cfg.body.zones[zone];
+      let def = C.defenseValue(target, behind, cfg) * Exp().defenseFactor(target, u, zone, cfg) * z.hitDifficulty;
+      if (atk.kind === 'ranged') {
+        const t = flight !== undefined ? flight : Math.hypot(target.x - u.x, target.y - u.y) / Math.max(1, atk.speed);
+        def *= 1 + cfg.combat.projectileDodge * t;
+      }
+      return C.hitChance(C.attackValue(u, atk) * Exp().attackFactor(u, target, cfg, atk), def);
+    },
+
     stanceDamage(u, atk, zone, raw, cfg, target) {
       const z = cfg.body.zones[zone], m = cfg.meters;
       const size = target ? (u.radius / target.radius) ** m.stanceSizePow : 1;

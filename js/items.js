@@ -7,6 +7,8 @@
   const LABELS = {
     name: 'Name', type: 'Type', damageBase: 'Dmg base', diceCount: 'Dice', diceSides: 'Sides',
     attackValue: 'AV', deflect: 'Deflect', weight: 'Weight', reach: 'Reach', aoeRadius: 'AoE',
+    verb: 'Verb', dtype: 'Damage', projectile: 'Shape', strScale: 'Str ×', rangeMin: 'Min range', rangeMax: 'Max range',
+    projectileSpeed: 'Speed', attackTime: 'Attack (s)', pellets: 'Pellets', spread: 'Spread °', stance: 'Stance ×',
     slot: 'Slot', material: 'Material', drFlat: 'DR flat', drPct: 'DR %', hindrance: 'Hindrance',
   };
   const ZONE_LABELS = { head: 'Head', torso: 'Torso', upperArm: 'Upper arm', forearm: 'Forearm', hand: 'Hand', thigh: 'Thigh', shin: 'Shin', foot: 'Foot' };
@@ -43,6 +45,10 @@
     }
 
     summaryText(it) {
+      if (it.ranged) {
+        const lo = it.damageBase + it.diceCount, hi = it.damageBase + it.diceCount * it.diceSides;
+        return `${lo}–${hi}${it.pellets > 1 ? ' ×' + it.pellets : ''} · ${it.rangeMin}–${it.rangeMax} · ${it.attackTime}s`;
+      }
       if (it.kind === 'weapon') {
         return `${it.damageBase}+${it.diceCount}d${it.diceSides} · AV ${it.attackValue} · Wt ${it.weight}${it.aoeRadius > 0 ? ' · AoE' : ''}`;
       }
@@ -57,6 +63,7 @@
         h('datalist', { id: 'dl-materials' }, MATERIALS.map((t) => h('option', { value: t }))),
         h('div', { class: 'panel-head' },
           h('button', { class: 'btn small', onclick: () => this.create('weapon') }, 'New Weapon'),
+          h('button', { class: 'btn small', onclick: () => this.create('ranged') }, 'New Ranged'),
           h('button', { class: 'btn small', onclick: () => this.create('armor') }, 'New Armor'),
           h('span', { class: 'spacer' }),
           h('button', { class: 'btn small', onclick: () => this.app.editor.openImport() }, 'Import')),
@@ -65,7 +72,9 @@
 
       const entries = Object.entries(this.items);
       R.append(h('h3', {}, 'Weapons'));
-      for (const [id, it] of entries) if (it.kind === 'weapon') R.append(this.buildItem(id, it));
+      for (const [id, it] of entries) if (it.kind === 'weapon' && !it.ranged) R.append(this.buildItem(id, it));
+      R.append(h('h3', {}, 'Ranged'));
+      for (const [id, it] of entries) if (it.kind === 'weapon' && it.ranged) R.append(this.buildItem(id, it));
       R.append(h('h3', {}, 'Armor'));
       for (const slot of Combat.SLOTS) {
         for (const [id, it] of entries) if (it.kind === 'armor' && it.slot === slot) R.append(this.buildItem(id, it));
@@ -77,13 +86,17 @@
       const base = G.CONFIG.itemTemplates[id];
       const modified = base && JSON.stringify(Combat.sanitizeItem(base)) !== JSON.stringify(Combat.sanitizeItem(it));
       const isW = it.kind === 'weapon';
-      const keys = isW ? [...Combat.WEAPON_STR, ...Combat.WEAPON_NUM] : [...Combat.ARMOR_STR, ...Combat.ARMOR_NUM];
-      const num = isW ? Combat.WEAPON_NUM : Combat.ARMOR_NUM;
+      const isR = isW && it.ranged;
+      const keys = isR ? [...Combat.RANGED_STR, ...Combat.RANGED_NUM] : isW ? [...Combat.WEAPON_STR, ...Combat.WEAPON_NUM] : [...Combat.ARMOR_STR, ...Combat.ARMOR_NUM];
+      const num = isR ? Combat.RANGED_NUM : isW ? Combat.WEAPON_NUM : Combat.ARMOR_NUM;
 
       const grid = h('div', { class: 'ed-grid' });
       for (const k of keys) {
         let input;
         if (k === 'slot') input = h('select', {}, Combat.SLOTS.map((s) => h('option', { value: s, selected: s === it[k] }, s)));
+        else if (k === 'dtype') input = h('select', {}, Combat.DTYPES.map((s) => h('option', { value: s, selected: s === it[k] }, s)));
+        else if (k === 'verb') input = h('select', {}, ['shoot', 'throw'].map((s) => h('option', { value: s, selected: s === it[k] }, s)));
+        else if (k === 'projectile') input = h('select', {}, ['arrow', 'bolt', 'bullet', 'pellet', 'rock', 'stone', 'javelin'].map((s) => h('option', { value: s, selected: s === it[k] }, s)));
         else if (num.includes(k)) input = h('input', { type: 'number', step: 'any', value: it[k] });
         else input = h('input', { type: 'text', value: it[k], list: k === 'type' ? 'dl-weapon-types' : k === 'material' ? 'dl-materials' : null });
         input.dataset.f = id + ':' + k;
@@ -139,7 +152,9 @@
 
     // ---- actions -----------------------------------------------------------
     create(kind) {
-      const it = kind === 'weapon'
+      const it = kind === 'ranged'
+        ? Combat.sanitizeItem({ kind: 'weapon', ranged: true, name: 'New Ranged' })
+        : kind === 'weapon'
         ? Object.assign(Party.clone(Combat.FISTS), { name: 'New Weapon' })
         : { kind: 'armor', name: 'New Armor', slot: 'torso', material: 'cloth', coverage: ['torso'], drFlat: 0, drPct: 0, resist: { sharp: 0, pierce: 0, blunt: 0 }, hindrance: 0 };
       const id = Party.uniqueId(it.name, this.items);

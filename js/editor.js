@@ -6,14 +6,16 @@
     name: 'Name', color: 'Color', shape: 'Shape', sprite: 'Sprite', team: 'Team', cost: 'Cost',
     maxHp: 'HP', strength: 'Str', dexterity: 'Dex', endurance: 'End', dodge: 'Dodge', moveSpeed: 'Speed', radius: 'Size',
     experience: 'Exp', family: 'Family', focus: 'Focus', focusMod: 'Mod',
-    weapon: 'Weapon', head: 'Head', torso: 'Torso', arms: 'Arms', hands: 'Hands', legs: 'Legs', feet: 'Feet',
+    weapon: 'Melee', ranged: 'Ranged', head: 'Head', torso: 'Torso', arms: 'Arms', hands: 'Hands', legs: 'Legs', feet: 'Feet',
   };
   const pct = (v) => Math.round(v * 100) + '%';
 
   // One-line combat summary for a resolved unit definition.
   function derivedLine(def, items) {
     const d = Combat.derive(def, items, G.CONFIG);
-    return `${d.weaponData.name} ${d.damageMin}–${d.damageMax} · ${+d.attackCooldown.toFixed(2)}s · Atk ${d.attack} · Def ${+(d.dodgeEff + d.deflect).toFixed(1)} · Stance ${d.maxStance}`;
+    const r = d.rangedData;
+    const rs = r ? ` · ${r.name} ${Math.round(r.damageBase + def.strength * r.strScale + r.diceCount)}–${Math.round(r.damageBase + def.strength * r.strScale + r.diceCount * r.diceSides)}${r.pellets > 1 ? '×' + r.pellets : ''}` : '';
+    return `${d.weaponData.name} ${d.damageMin}–${d.damageMax} · ${+d.attackCooldown.toFixed(2)}s${rs} · Atk ${d.attack} · Def ${+(d.dodgeEff + d.deflect).toFixed(1)} · Stance ${d.maxStance}`;
   }
   const MEMBER_FIELDS = Party.FIELDS.filter((f) => f !== 'team');
   const TEMPLATE_FIELDS = Party.FIELDS;
@@ -284,7 +286,9 @@
           const T = G.Targeting, list = k === 'focus' ? T.FOCUS : T.MODS, lab = k === 'focus' ? T.FOCUS_LABELS : T.MOD_LABELS;
           input = h('select', {}, list.map((o) => h('option', { value: o, selected: o === v }, lab[o])));
         } else if (k === 'weapon') {
-          input = this.itemSelect((it) => it.kind === 'weapon', v);
+          input = this.itemSelect((it) => it.kind === 'weapon' && !it.ranged, v);
+        } else if (k === 'ranged') {
+          input = this.itemSelect((it) => it.kind === 'weapon' && it.ranged, v);
         } else if (k === 'color') {
           input = h('input', { type: 'color', value: v });
         } else if (Party.NUM_FIELDS.includes(k)) {
@@ -298,7 +302,7 @@
           if (Party.NUM_FIELDS.includes(k)) { val = parseFloat(val); if (!Number.isFinite(val)) return; }
           set(k, val);
         });
-        grid.append(h('label', { class: (isChanged(k) ? 'changed' : '') + (k === 'weapon' ? ' wide' : '') }, h('span', {}, LABELS[k] || k), input));
+        grid.append(h('label', { class: (isChanged(k) ? 'changed' : '') + (k === 'weapon' || k === 'ranged' ? ' wide' : '') }, h('span', {}, LABELS[k] || k), input));
       }
       return grid;
     }
