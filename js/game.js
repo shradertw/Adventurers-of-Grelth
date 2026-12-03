@@ -35,6 +35,10 @@
       this.roomDefs = [];  // location rooms (only the first is played until room travel exists)
       this.rooms = [];     // { name, cleared }
       this.chests = [];    // { id, room, name, contents, x, y, w, h, open, openedBy }
+      this.floor = [];     // dropped items: { id, itemId, ranged, sx, sy, x, y, tx, ty, t, dur, z, spin, landed, claimBy }
+      this.openerId = 0;   // hero who opens this room's chests
+      this.itemLib = null; // item library for chest contents (defaults to config.itemTemplates)
+      this.nextItemId = 1;
     }
 
     static emptyStats() {
@@ -73,6 +77,8 @@
       this.state.result = '';
       this.state.endedAt = 0;
       this.state.looting = false;
+      this.floor = [];
+      this.openerId = 0;
 
       if (rooms) this.roomDefs = rooms.slice(0, 1);
       this.rooms = this.roomDefs.map((r) => ({ name: r.name || 'Room', cleared: false }));
@@ -123,6 +129,7 @@
         vx: 0, vy: 0,       // knockback
         wantsSpace: false,
         stuckTime: 0, lastGap: Infinity, avoidId: 0, avoidTime: 0,
+        claimId: 0,         // floor item this hero is walking to
         kills: 0,
         damageDealt: 0,
         hitFlash: 0,        // fx timer
@@ -188,6 +195,7 @@
       for (const u of this.units) if (u.alive) this.updateMeters(u, dt);
       for (const u of this.units) if (u.alive) this.think(u, dt);
       this.updateProjectiles(dt);
+      this.updateFloor(dt);
       this.separate();
       this.checkEnd();
     }
@@ -309,23 +317,76 @@
       if (choice) this.perform(u, target, choice);
     }
 
-    // Walk to the nearest closed chest; open it on touch.
-    loot(u, dt) {
+    standing(u) { return u.alive && !(u.down > 0) && !(u.stunned > 0); }
+
+    // Opener: the standing hero closest to any closed chest, picked once per room;
+    // the next closest takes over if the opener can't act.
+    ensureOpener() {
+      const closed = this.chests.filter((c) => !c.open);
+      if (!closed.length) { this.openerId = 0; return; }
+      const cur = this.unitById(this.openerId);
+      if (cur && this.standing(cur)) return;
       let best = null, bd = Infinity;
-      for (const c of this.chests) {
-        if (c.open) continue;
-        const d = Game.boxDist(u, c);
-        if (d < bd) { bd = d; best = c; }
+      for (const u of this.living('hero')) {
+        if (!this.standing(u)) continue;
+        for (const c of closed) { const d = Game.boxDist(u, c); if (d < bd) { bd = d; best = u; } }
       }
-      if (!best) { u.action = 'idle'; return; }
-      if (bd <= u.radius + this.config.loot.touchPad) { this.openChest(u, best); return; }
+      this.openerId = best ? best.id : 0;
+      if (best) this.emit('opener', { unit: best });
+    }
+
+    // After the fight: the opener opens chests nearest-first, everyone else
+    // (and the opener once done) picks up the nearest unclaimed item on the floor.
+    loot(u, dt) {
+      this.ensureOpener();
+      const pad = this.config.loot.touchPad;
+      if (u.id === this.openerId) {
+        let best = null, bd = Infinity;
+        for (const c of this.chests) {
+          if (c.open) continue;
+          const d = Game.boxDist(u, c);
+          if (d < bd) { bd = d; best = c; }
+        }
+        if (best) {
+          if (bd <= u.radius + pad) { this.openChest(u, best); return; }
+          u.action = 'opening';
+          this.walk(u, best.x, best.y, bd - u.radius, dt);
+          return;
+        }
+      }
+      // Keep a valid claim; otherwise claim the nearest free landed item.
+      let item = this.floor.find((f) => f.id === u.claimId && f.claimBy === u.id);
+      if (!item) {
+        u.claimId = 0;
+        let bd = Infinity;
+        for (const f of this.floor) {
+          if (!f.landed || !this.claimFree(f)) continue;
+          const d = dist(u, f);
+          if (d < bd) { bd = d; item = f; }
+        }
+        if (item) { item.claimBy = u.id; u.claimId = item.id; }
+      }
+      if (!item) { u.action = 'idle'; return; }
+      const d = dist(u, item);
+      if (d <= u.radius + pad) { this.pickUp(u, item); return; }
       u.action = 'looting';
-      const want = Math.atan2(best.y - u.y, best.x - u.x);
+      this.walk(u, item.x, item.y, d - u.radius, dt);
+    }
+
+    claimFree(f) {
+      if (!f.claimBy) return true;
+      const c = this.unitById(f.claimBy);
+      return !c || !this.standing(c) || c.claimId !== f.id;
+    }
+
+    // Step toward a point, stopping `gap` short at most.
+    walk(u, x, y, gap, dt) {
+      const want = Math.atan2(y - u.y, x - u.x);
       const turn = this.config.combat.turnRate * dt;
       u.facing = wrap(u.facing + Math.max(-turn, Math.min(turn, wrap(want - u.facing))));
-      const d = dist(u, best) || 0.001;
-      const dx = (best.x - u.x) / d, dy = (best.y - u.y) / d;
-      const stepLen = Math.min(u.moveSpeed * u.slowMult * dt, Math.max(0, bd - u.radius) + 0.05);
+      const d = Math.hypot(x - u.x, y - u.y) || 0.001;
+      const dx = (x - u.x) / d, dy = (y - u.y) / d;
+      const stepLen = Math.min(u.moveSpeed * u.slowMult * dt, Math.max(0, gap) + 0.05);
       const [sx, sy] = this.steer(u, null, dx, dy, stepLen);
       u.x += sx * stepLen;
       u.y += sy * stepLen;
@@ -335,7 +396,51 @@
     openChest(u, c) {
       c.open = true;
       c.openedBy = u.name;
-      this.emit('chestOpen', { unit: u, chest: c });
+      const items = Game.chestItems(c, this.itemLib || this.config.itemTemplates);
+      const L = this.config.loot, S = this.config.room.size, lib = this.itemLib || this.config.itemTemplates;
+      // Spray toward the room's center.
+      const base = Math.atan2(S / 2 - c.y, S / 2 - c.x);
+      const lo = this.config.room.wallThickness + 1.5, hi = S - lo;
+      items.forEach((itemId, i) => {
+        let tx = c.x, ty = c.y;
+        for (let k = 0; k < 10; k++) {
+          const a = base + (this.rng() * 2 - 1) * (L.dropSpread * Math.PI / 180);
+          const r = L.dropMin + this.rng() * (L.dropMax - L.dropMin);
+          const x = c.x + Math.cos(a) * r, y = c.y + Math.sin(a) * r;
+          tx = Math.min(hi, Math.max(lo, x));
+          ty = Math.min(hi, Math.max(lo, y));
+          if (tx === x && ty === y && !this.chests.some((o) => Game.boxDist({ x: tx, y: ty }, o) < 1)) break;
+        }
+        this.floor.push({
+          id: this.nextItemId++, itemId, ranged: !!(lib[itemId] && lib[itemId].ranged), name: lib[itemId] ? lib[itemId].name : itemId,
+          sx: c.x, sy: c.y - c.h / 2, x: c.x, y: c.y, tx, ty,
+          t: -i * L.dropStagger, dur: L.dropTime, z: 0, spin: this.rng() * Math.PI, landed: false, claimBy: 0,
+        });
+      });
+      this.emit('chestOpen', { unit: u, chest: c, items });
+      this.checkEnd();
+    }
+
+    // Items in flight: straight line on the floor plus a parabolic height.
+    updateFloor(dt) {
+      const L = this.config.loot;
+      for (const f of this.floor) {
+        if (f.landed) continue;
+        f.t += dt;
+        if (f.t < 0) continue;
+        const k = Math.min(1, f.t / f.dur);
+        f.x = f.sx + (f.tx - f.sx) * k;
+        f.y = f.sy + (f.ty - f.sy) * k;
+        f.z = 4 * L.dropHeight * k * (1 - k);
+        f.spin += dt * 9;
+        if (k >= 1) { f.landed = true; f.z = 0; }
+      }
+    }
+
+    pickUp(u, f) {
+      this.floor = this.floor.filter((x) => x !== f);
+      u.claimId = 0;
+      this.emit('pickup', { unit: u, itemId: f.itemId, name: f.name });
       this.checkEnd();
     }
 
@@ -372,6 +477,7 @@
       let side = 0;
       for (const o of this.units) {
         if (o === u || o === target || (!o.alive && o.team === 'enemy')) continue;
+        if (this.state.looting && o.team === u.team) continue;
         const rx = o.x - u.x, ry = o.y - u.y;
         const along = rx * dx + ry * dy;
         if (along <= 0 || along > u.radius + o.radius + stepLen + 3) continue;
@@ -632,14 +738,14 @@
         // All units fight in the current room (the first), so no enemies = room cleared.
         if (this.rooms[0]) this.rooms[0].cleared = true;
         const closed = this.chests.filter((c) => !c.open).length;
-        if (closed || this.rooms.some((r) => !r.cleared)) {
+        if (closed || this.floor.length || this.rooms.some((r) => !r.cleared)) {
           if (!s.looting) { s.looting = true; this.emit('looting', { chests: closed }); }
           return;
         }
       }
       s.phase = 'ended';
       s.result = heroes ? 'victory' : 'defeat';
-      for (const u of this.living()) if (u.action === 'looting') u.action = 'idle';
+      for (const u of this.living()) if (['looting', 'opening'].includes(u.action)) u.action = 'idle';
       s.endedAt = s.time;
       this.stats.battles += 1;
       if (heroes) this.stats.victories += 1; else this.stats.defeats += 1;
@@ -652,6 +758,7 @@
       for (let i = 0; i < alive.length; i++) {
         for (let j = i + 1; j < alive.length; j++) {
           const a = alive[i], b = alive[j];
+          if (this.state.looting && a.team === b.team) continue; // no fight left: allies pass through
           const d = dist(a, b) || 0.001;
           const min = a.radius + b.radius;
           if (d < min) {

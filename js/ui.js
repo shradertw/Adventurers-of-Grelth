@@ -207,24 +207,47 @@
         set('target', tg ? tg.name : '–');
         if (G.Exp && u.famXp) set('famw', (+G.Exp.weaponM(u, app.game.config).toFixed(3)).toString());
         set('kills', u.kills);
+        if (u.team === 'hero') this.renderLoot(card, u);
         set('dealt', u.damageDealt);
         const bar = card.querySelector('[data-v="hpbar"]');
         if (bar) bar.style.width = Math.max(0, (u.hp / u.maxHp) * 100) + '%';
       }
     }
 
+    // Card Loot section: this member's saved loot.
+    renderLoot(card, u) {
+      const el = card.querySelector('[data-loot]');
+      if (!el) return;
+      const m = this.app.data.heroParty.members.find((x) => x.uid === u.memberUid);
+      const loot = (m && m.loot) || {};
+      const ids = Object.keys(loot).filter((id) => loot[id] > 0);
+      const sig = ids.map((id) => id + ':' + loot[id]).join(',');
+      if (el.dataset.sig === sig && el.childElementCount) return;
+      el.dataset.sig = sig;
+      const n = ids.reduce((a, id) => a + loot[id], 0);
+      const head = card.querySelector('[data-v="lootn"]');
+      if (head) head.textContent = `Loot · ${n}`;
+      el.innerHTML = '';
+      el.append(ids.length
+        ? G.h('ul', { class: 'stash' }, ids.map((id) => G.h('li', {}, G.h('span', {}, this.app.items[id] ? this.app.items[id].name : id), G.h('span', { class: 'muted' }, '×' + loot[id]))))
+        : G.h('p', { class: 'muted' }, 'None'));
+    }
+
     renderStash() {
       const { app } = this, el = $('[data-stash]');
       if (!el) return;
-      const ids = Object.keys(app.data.stash).filter((id) => app.data.stash[id] > 0);
-      const sig = ids.map((id) => id + ':' + app.data.stash[id]).join(',');
+      // Party total = sum of every member's loot.
+      const total = {};
+      for (const m of app.data.heroParty.members) for (const [id, n] of Object.entries(m.loot || {})) if (n > 0) total[id] = (total[id] || 0) + n;
+      const ids = Object.keys(total);
+      const sig = ids.map((id) => id + ':' + total[id]).join(',');
       if (el.dataset.sig === sig && el.childElementCount) return;
       el.dataset.sig = sig;
       el.innerHTML = '';
       if (!ids.length) { el.innerHTML = '<p class="muted">Empty</p>'; return; }
       const list = G.h('ul', { class: 'stash' }, ids.map((id) => {
         const it = app.items[id];
-        return G.h('li', {}, G.h('span', {}, it ? it.name : id), G.h('span', { class: 'muted' }, '×' + app.data.stash[id]));
+        return G.h('li', {}, G.h('span', {}, it ? it.name : id), G.h('span', { class: 'muted' }, '×' + total[id]));
       }));
       el.append(list);
     }
@@ -298,7 +321,8 @@
             ['Move', u.moveSpeed], ['Size', u.radius], ['Cost', u.cost],
             ['Last', '', 'last'], ['Kills', u.kills, 'kills'], ['Dealt', u.damageDealt, 'dealt'],
           ]),
-          weapon, rangedSec, attacks, armor, body, this.expSection(u, det, kv, key)));
+          weapon, rangedSec, attacks, armor, body, this.expSection(u, det, kv, key),
+          u.team === 'hero' ? det('l:' + key, 'sub', h('span', { 'data-v': 'lootn' }, 'Loot'), h('div', { 'data-loot': '' })) : null));
       card.dataset.uid = u.id;
       card.style.borderLeftColor = u.color;
       return card;

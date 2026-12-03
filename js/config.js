@@ -286,11 +286,18 @@
       },
     },
 
-    // Chests: size in world units; heroes open one on touch (within touchPad) once enemies are dead.
+    // Chests: size in world units; the opener opens one on touch (within touchPad) once enemies are dead.
+    // Items fly out in an arc and land nearby; heroes pick them up on touch.
     loot: {
       chestWidth: 6,
       chestHeight: 4,
       touchPad: 0.5,
+      dropMin: 4,          // items land this far from the chest's center...
+      dropMax: 10,         // ...up to this far
+      dropSpread: 70,      // degrees either side of the direction to the room's center
+      dropTime: 0.6,       // seconds in the air
+      dropHeight: 4,       // arc peak height (visual)
+      dropStagger: 0.08,   // seconds between items leaving the chest
     },
 
     // Auto spawn layout: centered rows, highest cost in the back line.

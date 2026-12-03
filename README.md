@@ -18,10 +18,13 @@ Live on GitHub Pages from `main`.
 - A location holds a list of rooms (`location.rooms`), each with chests. Only the first room is played until room travel exists.
 - Each chest spawns at the start of a battle with its own `chance` (0–1). The test room uses 1 for both: Melee Chest (top left), Ranged Chest (top right).
 - Chests are solid; projectiles fly over them.
-- Once every enemy is dead, standing heroes walk to the nearest closed chest and open it on touch. Victory comes when the last chest opens. With no chests, victory comes on the last kill.
+- Once every enemy is dead, the standing hero closest to any closed chest becomes the room's opener. It opens chests nearest-first, then loots. If it can't act, the next closest takes over.
+- Opened chests throw their items out one at a time in an arc; they land 4–10 units away, toward the room's center.
+- Each hero walks to its nearest unclaimed landed item, claims it, and picks it up on touch. Allies pass through each other while looting.
+- Victory comes when every chest is open and the floor is empty. With no chests, victory comes on the last kill.
 - `contents: 'melee'` = every melee weapon (Teeth and Claws excluded); `'ranged'` = every ranged weapon, read from the Items library when opened.
-- Loot goes to the party **Stash** (Party tab), stacked as counts and saved. **Reset Loot** on the Debug tab empties it.
-- Chest size and touch distance: `CONFIG.loot`.
+- Picked-up items go to that hero's **Loot** (card section, saved on the member). The Party tab **Stash** shows the total across members. **Reset Loot** on the Debug tab empties every member's loot.
+- Chest size, touch distance, and drop arc: `CONFIG.loot`.
 
 ## Camera
 - At zoom 1, 100 world units fit the screen's shorter side (`CONFIG.camera.fitUnits`).
