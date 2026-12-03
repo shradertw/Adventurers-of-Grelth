@@ -76,20 +76,24 @@ All constants live in `CONFIG.body`, `archetypes`, `bodyAttacks`, `combat`, `met
 ## Ranged weapons
 Units carry a **melee** weapon (`weapon`) and a **ranged** weapon (`ranged`). Defaults: Adventurer Bow, Imp Rock, Grunt Javelin.
 
-| Weapon | Damage / projectile | Range | Speed | Attack |
-|---|---|---|---|---|
-| Bow | 3–6 + ½ Str | 4–25 | 60 | 1.5 s |
-| Crossbow | 7–12 | 4–60 | 120 | 3 s |
-| Flintlock | 11–18 | 2–18 | 250 | 3.5 s |
-| Blunderbuss | 1 × 10 pellets, 10° cone | 0–10 | 30 | 4 s |
-| Rock | 2–4 + Str | 0–10 | 25 | 1 s |
-| Slingshot | 2–4 + ½ Str | 2–30 | 90 | 1.3 s |
-| Javelin | 5–10 + Str | 3–30 | 50 | 2 s |
+| Weapon | Damage / projectile | Range | Speed | Attack | Accuracy |
+|---|---|---|---|---|---|
+| Bow | 3–6 + ½ Str | 4–25 | 60 | 1.5 s | 7 |
+| Crossbow | 7–12 | 4–60 | 120 | 3 s | 9 |
+| Flintlock | 11–18 | 2–18 | 250 | 3.5 s | 5 |
+| Blunderbuss | 1 × 10 pellets, 10° cone | 0–10 | 30 | 4 s | 3 |
+| Rock | 2–4 + Str | 0–10 | 25 | 1 s | 4 |
+| Slingshot | 2–4 + ½ Str | 2–30 | 90 | 1.3 s | 6 |
+| Javelin | 5–10 + Str | 3–30 | 50 | 2 s | 6 |
 
+- **Accuracy** = weapon accuracy + unit **Finesse** (Adventurer 6, Rat 2, Imp 5, Grunt 4, Ogre 1).
+  - Aim error: each shot leaves within ±`aimError × aimRef / (aimRef + accuracy)` degrees of the target (20° at 0; Adventurer with Bow 6.3°), triangular so most land near center. Blunderbuss pellets fan out around the aimed line. Off-line shots go wide or hit whoever is in the way.
+  - Hit roll: +0.5 attack value per accuracy point (`accuracyHit`).
+  - The AI counts the chance of staying on line when it weighs a shot.
 - Projectiles fly at the target's position when fired. The first **enemy** on the path rolls to dodge (allies are passed through); defense × (1 + 0.5 × seconds of flight). A dodged shot keeps flying. A target that moves off the line isn't hit.
 - A unit holds at ~90% of its max range and shoots if its ranged DPS ≥ its melee DPS; otherwise it advances to melee and fires on the way whenever ranged is ready and in reach. Inside the minimum range it fights in melee.
 - Focus mod **Ranged / Physical** now filters by whether a foe holds a ranged weapon.
-- Constants: `CONFIG.combat.projectileDodge / projectileHitPad / projectileOvershoot`, `CONFIG.ai.rangedHold / rangedPreference`.
+- Constants: `CONFIG.combat.aimError / aimRef / accuracyHit / projectileDodge / projectileHitPad / projectileOvershoot`, `CONFIG.ai.rangedHold / rangedPreference`.
 
 ## Targeting
 Each unit has a **Focus** and a **Mod** (template default; heroes override per member, also from their Party card).

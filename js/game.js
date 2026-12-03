@@ -662,8 +662,11 @@
       if (xg) { Exp().gain(u, 'weapon', atk.wtype, xg.attack); Exp().engage(u, target, xg.engage); Exp().engage(target, u, xg.engage); }
       this.stats.attacks += atk.pellets - 1;
       const maxDist = (atk.max + u.radius + target.radius) * cfg.combat.projectileOvershoot + 2;
+      // Aim error from accuracy: one offset per shot; pellets fan out around it.
+      const err = Combat().aimError(u, atk, cfg);
+      const aim = ang + (this.rng() + this.rng() - 1) * err;
       for (let i = 0; i < atk.pellets; i++) {
-        const a = ang + (atk.spread ? (this.rng() - 0.5) * atk.spread * Math.PI / 180 : 0);
+        const a = aim + (atk.spread ? (this.rng() - 0.5) * atk.spread * Math.PI / 180 : 0);
         this.projectiles.push({
           owner: u, team: u.team, targetId: target.id, atk, zone: c.zone, side: c.side, loc,
           x: u.x + Math.cos(a) * u.radius, y: u.y + Math.sin(a) * u.radius,
