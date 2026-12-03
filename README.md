@@ -17,11 +17,11 @@ Live on GitHub Pages from `main`.
 ## Rooms and chests
 - A location holds a list of rooms (`location.rooms`), each with chests. Only the first room is played until room travel exists.
 - Each chest spawns at the start of a battle with its own `chance` (0–1). The test room uses 1 for both: Melee Chest (top left), Ranged Chest (top right).
-- Chests are solid; projectiles fly over them.
+- Units and projectiles pass through chests.
 - Once every enemy is dead, heroes head for chests: closest hero–chest pairs claim unclaimed chests first; any other hero heads for its nearest claimed chest. A hero walking to a closed chest ignores loot on the way and opens the chest on touch, claimer or not. A claim drops if its hero can't act.
 - When a chest opens, a helper walking to someone else's closed chest switches to the new loot only if some of it lands closer than that chest. A hero that claimed a chest always keeps walking to it.
 - Opened chests throw their items out one at a time in an arc; they land 4–10 units away, toward the room's center.
-- A hero with no chest to walk to clears the floor by nearest landed item, then picks the next chest. Within `grabRange` (3) of an item, a hero stops and grabs it; the item arcs in over `grabTime` (0.2 s) and the hero stays put another `pickupTime` (0.2 s). First grab wins; a grabber that can't act drops the item. Allies pass through each other while looting.
+- A hero with no chest to walk to clears the floor by nearest landed item, then picks the next chest. Within `grabRange` (3) of an item, a hero stops and grabs it; the item arcs in over `grabTime` (0.2 s) and the hero stays put another `pickupTime` (0.2 s). First grab wins; a grabber that can't act drops the item.
 - Victory comes when every chest is open and the floor is empty. With no chests, victory comes on the last kill.
 - `contents: 'melee'` = every melee weapon (Teeth and Claws excluded); `'ranged'` = every ranged weapon, read from the Items library when opened.
 - Picked-up items go to that hero's **Loot** (card section, saved on the member). The Party tab **Stash** shows the total across members. **Reset Loot** on the Debug tab empties every member's loot.
@@ -43,6 +43,8 @@ Live on GitHub Pages from `main`.
 - Zoom with the mouse wheel or a pinch (0.5×–4×); the **1×** button resets. Zoom is saved.
 
 ## Combat
+- Units have no body collision: they overlap and walk straight through each other. Only abilities (shove, kick) push. Bodies still block projectiles.
+- Units attack once a foe is within max range, and keep closing to the farther of 90% of max range and max range − 1 ft (`CONFIG.ai.stopFraction / stopMargin`; 1 ft = 2 world units).
 Each attack targets one of 14 body locations (head, torso, left/right hand, forearm, upper arm, thigh, shin, foot).
 
 | | Formula |
@@ -93,7 +95,7 @@ Units carry a **melee** weapon (`weapon`) and a **ranged** weapon (`ranged`). De
 - Projectiles fly at the target's position when fired. The first **enemy** on the path rolls to dodge (allies are passed through); defense × (1 + 0.5 × seconds of flight). A dodged shot keeps flying. A target that moves off the line isn't hit.
 - A unit holds at ~90% of its max range and shoots if its ranged DPS ≥ its melee DPS; otherwise it advances to melee and fires on the way whenever ranged is ready and in reach. Inside the minimum range it fights in melee.
 - Focus mod **Ranged / Physical** now filters by whether a foe holds a ranged weapon.
-- Constants: `CONFIG.combat.aimError / aimRef / accuracyHit / projectileDodge / projectileHitPad / projectileOvershoot`, `CONFIG.ai.rangedHold / rangedPreference`.
+- Constants: `CONFIG.combat.aimError / aimRef / accuracyHit / projectileDodge / projectileHitPad / projectileOvershoot`, `CONFIG.ai.rangedPreference`.
 
 ## Targeting
 Each unit has a **Focus** and a **Mod** (template default; heroes override per member, also from their Party card).
