@@ -419,19 +419,16 @@
       u.action = 'idle';
     }
 
-    // A chest just opened: heroes walking to another closed chest switch to its loot
-    // only if some of it lands closer than their chest.
+    // A chest just opened: helpers walking to someone else's closed chest switch to
+    // its loot only if some of it lands closer. A hero that claimed its chest keeps going.
     divertToLoot(opened, drops) {
       for (const u of this.living('hero')) {
         if (!u.chestId || u.chestId === opened.id) continue;
         const c = this.chests.find((x) => x.id === u.chestId);
-        if (!c || c.open || !drops.length) continue;
+        if (!c || c.open || !drops.length || c.openerId === u.id) continue;
         const cd = Game.boxDist(u, c);
         const ld = Math.min(...drops.map((f) => Math.hypot(f.tx - u.x, f.ty - u.y)));
-        if (ld < cd) {
-          if (c.openerId === u.id) c.openerId = 0;
-          u.chestId = '';
-        }
+        if (ld < cd) u.chestId = '';
       }
     }
 

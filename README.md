@@ -19,7 +19,7 @@ Live on GitHub Pages from `main`.
 - Each chest spawns at the start of a battle with its own `chance` (0–1). The test room uses 1 for both: Melee Chest (top left), Ranged Chest (top right).
 - Chests are solid; projectiles fly over them.
 - Once every enemy is dead, heroes head for chests: closest hero–chest pairs claim unclaimed chests first; any other hero heads for its nearest claimed chest. A hero walking to a closed chest ignores loot on the way and opens the chest on touch, claimer or not. A claim drops if its hero can't act.
-- When a chest opens, a hero walking to another closed chest switches to the new loot only if some of it lands closer than its chest.
+- When a chest opens, a helper walking to someone else's closed chest switches to the new loot only if some of it lands closer than that chest. A hero that claimed a chest always keeps walking to it.
 - Opened chests throw their items out one at a time in an arc; they land 4–10 units away, toward the room's center.
 - A hero with no chest to walk to clears the floor by nearest landed item, then picks the next chest. Within `grabRange` (3) of an item, a hero stops and grabs it; the item arcs in over `grabTime` (0.2 s) and the hero stays put another `pickupTime` (0.2 s). First grab wins; a grabber that can't act drops the item. Allies pass through each other while looting.
 - Victory comes when every chest is open and the floor is empty. With no chests, victory comes on the last kill.
