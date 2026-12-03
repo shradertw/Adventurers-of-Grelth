@@ -11,24 +11,24 @@
     // these are the defaults (and what "Reset" restores).
     // cost: power cost. weapon: melee item id. ranged: ranged item id ('' = none).
     // armor: item id per slot ('' = none).
-    // focus / focusMod: who to attack (see targeting). Heroes can override per member.
+    // focus / focusMod: who to attack (see targeting). Player party members can override it.
     // endurance: stance recovery (see meters.stancePerEnd).
     // experience: base Experience (see experience block). family: creature family.
-    // familiarity: starting xp per weapon archetype / armor material / enemy template / family
+    // familiarity: starting xp per weapon archetype / armor material / unit template / family
     //   (9700 xp = multiplier 1.0, i.e. fully trained; none = 0.5).
     // tendencies: personality weights (1 = neutral) on target zones and attacks;
     //   each unit rolls +/- ai.tendencyVariation around these.
     // sprite: path to an image file; leave empty to draw the shape instead.
     unitTemplates: {
       adventurer: {
-        name: 'Adventurer', team: 'hero', cost: 3,
+        name: 'Adventurer', team: 'friendly', cost: 3,
         maxHp: 100, strength: 5, dexterity: 6, finesse: 6, dodge: 8, endurance: 5, moveSpeed: 18, radius: 4,
         shape: 'circle', color: '#4fa3ff', sprite: '',
         weapon: 'short-sword', ranged: 'bow',
         armor: { head: 'leather-cap', torso: 'leather-torso', arms: '', hands: 'leather-gloves', legs: 'leather-pants', feet: 'leather-boots' },
         focus: 'optimal', focusMod: 'any',
         experience: 1, family: 'human',
-        familiarity: { weapon: { sword: 9700, bow: 9700 }, material: { leather: 9700 }, enemy: {}, family: {} },
+        familiarity: { weapon: { sword: 9700, bow: 9700 }, material: { leather: 9700 }, unit: {}, family: {} },
         tendencies: { head: 1, torso: 1, arms: 1, hands: 1, legs: 1, feet: 1, slash: 1, thrust: 1, strike: 1, shove: 1, kick: 1 },
       },
       rat: {
@@ -39,7 +39,7 @@
         armor: { head: '', torso: '', arms: '', hands: '', legs: '', feet: '' },
         focus: 'optimal', focusMod: 'any',
         experience: 1, family: 'beast',
-        familiarity: { weapon: { bite: 9700 }, material: {}, enemy: {}, family: {} },
+        familiarity: { weapon: { bite: 9700 }, material: {}, unit: {}, family: {} },
         tendencies: { head: 0.5, torso: 0.8, arms: 1, hands: 1.2, legs: 1.4, feet: 1.4, slash: 1, thrust: 1, strike: 1, shove: 0.2, kick: 0.2 },
       },
       imp: {
@@ -50,7 +50,7 @@
         armor: { head: '', torso: '', arms: '', hands: '', legs: '', feet: '' },
         focus: 'optimal', focusMod: 'any',
         experience: 1, family: 'demon',
-        familiarity: { weapon: { claws: 9700, thrown: 9700 }, material: {}, enemy: {}, family: {} },
+        familiarity: { weapon: { claws: 9700, thrown: 9700 }, material: {}, unit: {}, family: {} },
         tendencies: { head: 0.6, torso: 0.9, arms: 1.1, hands: 1.3, legs: 1.3, feet: 1, slash: 1, thrust: 1, strike: 1, shove: 0.4, kick: 0.6 },
       },
       grunt: {
@@ -61,7 +61,7 @@
         armor: { head: '', torso: 'leather-torso', arms: '', hands: '', legs: 'leather-pants', feet: 'leather-boots' },
         focus: 'optimal', focusMod: 'any',
         experience: 1, family: 'goblinoid',
-        familiarity: { weapon: { axe: 9700, thrown: 9700 }, material: { leather: 9700 }, enemy: {}, family: {} },
+        familiarity: { weapon: { axe: 9700, thrown: 9700 }, material: { leather: 9700 }, unit: {}, family: {} },
         tendencies: { head: 1.1, torso: 1.2, arms: 1, hands: 0.8, legs: 1, feet: 0.9, slash: 1, thrust: 1, strike: 1, shove: 1, kick: 1 },
       },
       ogre: {
@@ -72,7 +72,7 @@
         armor: { head: '', torso: 'cloth-shirt', arms: '', hands: '', legs: 'cloth-pants', feet: '' },
         focus: 'optimal', focusMod: 'any',
         experience: 1, family: 'giant',
-        familiarity: { weapon: { club: 9700 }, material: { cloth: 9700 }, enemy: {}, family: {} },
+        familiarity: { weapon: { club: 9700 }, material: { cloth: 9700 }, unit: {}, family: {} },
         tendencies: { head: 1.3, torso: 1.1, arms: 0.8, hands: 0.5, legs: 0.9, feet: 0.5, slash: 1, thrust: 1, strike: 1, shove: 1.5, kick: 0.8 },
       },
     },
@@ -229,7 +229,7 @@
     //   E = base + expGrowth * ln(1 + expXp / expScale)
     // Familiarity multiplier from xp (keeps rising, ever slower):
     //   m = familiarityStart + familiarityGrowth * ln(1 + xp * E / familiarityScale)
-    // and counts as m ^ influence. Enemy familiarity uses template xp + familyShare * family xp.
+    // and counts as m ^ influence. Unit familiarity uses template xp + familyShare * family xp.
     experience: {
       familiarityStart: 0.5,
       familiarityGrowth: 0.12,
@@ -242,13 +242,13 @@
         attack: 1,          // weapon archetype xp per attack made
         hit: 0.5,           // extra weapon xp when it lands
         armorHit: 1,        // material xp per hit taken on covered zones
-        engage: 0.3,        // enemy (template + family) xp per attack made or received
-        kill: 10,           // enemy template xp for a kill
+        engage: 0.3,        // unit (template + family) xp per attack made or received
+        kill: 10,           // unit template xp for a kill
         killFamily: 5,      // family xp for a kill
         battle: 1,          // expXp per battle fought (win or knocked out)
         battleKill: 2,      // expXp per kill
       },
-      misjudge: 0.4,        // AI value noise, shrinks as E x enemy familiarity grows
+      misjudge: 0.4,        // AI value noise, shrinks as E x unit familiarity grows
     },
 
     // Target choice (js/targeting.js).
@@ -273,7 +273,7 @@
 
     // Defaults for a fresh save.
     defaults: {
-      heroParty: { name: 'Party', members: [{ template: 'adventurer' }] },
+      playerParty: { name: 'Party', members: [{ template: 'adventurer' }] },
       location: {
         name: 'Cellar',
         encounters: [{ name: 'Encounter 1', allowance: 10, pool: ['rat', 'imp', 'grunt', 'ogre'] }],
@@ -293,8 +293,8 @@
       },
     },
 
-    // Chests: size in world units; the opener opens one on touch (within touchPad) once enemies are dead.
-    // Items fly out in an arc and land nearby; heroes grab them from grabRange and pull them in.
+    // Chests: size in world units; the opener opens one on touch (within touchPad) once enemy units are dead.
+    // Items fly out in an arc and land nearby; friendly units grab them from grabRange and pull them in.
     loot: {
       chestWidth: 6,
       chestHeight: 4,
@@ -307,10 +307,10 @@
       dropStagger: 0.08,   // seconds between items leaving the chest
       bounceHeight: 0.8,   // landing hop height (visual)
       bounceTime: 0.15,    // landing hop duration
-      grabRange: 3,        // a hero starts a grab this far from an item (from its body's edge)
-      grabTime: 0.2,       // seconds the item takes to arc into the hero
+      grabRange: 3,        // a unit starts a grab this far from an item (from its body's edge)
+      grabTime: 0.2,       // seconds the item takes to arc into the unit
       grabHeight: 1.5,     // grab arc peak height (visual)
-      pickupTime: 0.2,     // seconds a hero stays stopped after the item arrives
+      pickupTime: 0.2,     // seconds a unit stays stopped after the item arrives
     },
 
     // Item quality. Tier 0 = negative (one random prefix); tier 1 = no bonuses;

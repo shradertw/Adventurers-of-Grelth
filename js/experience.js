@@ -2,12 +2,12 @@
 //
 // Base Experience E (~1.0) multiplies attack, defense, damage and stance
 // recovery, speeds up learning, and sharpens attack choices.
-// Familiarity: per weapon archetype, armor material, enemy template and creature
+// Familiarity: per weapon archetype, armor material, unit template and creature
 // family, stored as xp. Multiplier m rises forever but ever more slowly; it
 // counts as m ^ influence.
 (function (root) {
-  const CATS = ['weapon', 'material', 'enemy', 'family'];
-  const emptyFam = () => ({ weapon: {}, material: {}, enemy: {}, family: {} });
+  const CATS = ['weapon', 'material', 'unit', 'family'];
+  const emptyFam = () => ({ weapon: {}, material: {}, unit: {}, family: {} });
 
   const Exp = {
     CATS, emptyFam,
@@ -35,8 +35,8 @@
       return Exp.mult(Exp.xp(u, 'weapon', type), u.E || 1, cfg);
     },
 
-    enemyM(u, foe, cfg) {
-      const xp = Exp.xp(u, 'enemy', foe.templateId) + cfg.experience.familyShare * Exp.xp(u, 'family', foe.family || '');
+    unitM(u, foe, cfg) {
+      const xp = Exp.xp(u, 'unit', foe.templateId) + cfg.experience.familyShare * Exp.xp(u, 'family', foe.family || '');
       return Exp.mult(xp, u.E || 1, cfg);
     },
 
@@ -50,15 +50,15 @@
     // Multipliers on attack value and defense value.
     attackFactor(u, target, cfg, atk) {
       if (!cfg.experience) return 1;
-      return (u.E || 1) * Exp.factor(Exp.weaponM(u, cfg, atk), cfg) * Exp.factor(Exp.enemyM(u, target, cfg), cfg);
+      return (u.E || 1) * Exp.factor(Exp.weaponM(u, cfg, atk), cfg) * Exp.factor(Exp.unitM(u, target, cfg), cfg);
     },
     defenseFactor(target, attacker, zone, cfg) {
       if (!cfg.experience) return 1;
-      return (target.E || 1) * Exp.factor(Exp.materialM(target, zone, cfg), cfg) * Exp.factor(Exp.enemyM(target, attacker, cfg), cfg);
+      return (target.E || 1) * Exp.factor(Exp.materialM(target, zone, cfg), cfg) * Exp.factor(Exp.unitM(target, attacker, cfg), cfg);
     },
 
-    // How well the unit reads this foe (E x enemy familiarity factor).
-    insight(u, foe, cfg) { return (u.E || 1) * Exp.factor(Exp.enemyM(u, foe, cfg), cfg); },
+    // How well the unit reads this foe (E x unit familiarity factor).
+    insight(u, foe, cfg) { return (u.E || 1) * Exp.factor(Exp.unitM(u, foe, cfg), cfg); },
 
     // Learning: add xp now (applies within the battle) and record it for saving.
     gain(u, cat, key, amount) {
@@ -67,8 +67,8 @@
       u.famGain[cat][key] = (u.famGain[cat][key] || 0) + amount;
     },
 
-    // After a battle: write a hero unit's learning back to its party member.
-    // Applies whether the hero won or was knocked out.
+    // After a battle: write a player unit's learning back to its party member.
+    // Applies whether the unit won or was knocked out.
     applyProgress(member, u, cfg) {
       const g = cfg.experience.gain;
       const p = member.progress || (member.progress = { expXp: 0, familiarity: emptyFam() });
@@ -81,7 +81,7 @@
     },
 
     engage(u, foe, amount) {
-      Exp.gain(u, 'enemy', foe.templateId, amount);
+      Exp.gain(u, 'unit', foe.templateId, amount);
       Exp.gain(u, 'family', foe.family, amount);
     },
   };

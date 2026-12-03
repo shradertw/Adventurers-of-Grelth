@@ -4,7 +4,7 @@
   const h = (...a) => G.h(...a);
   // Validated categorical order (dark steps) and party colors.
   const PALETTE = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'];
-  const PARTY = { hero: '#338ced', enemy: '#eb6263' };
+  const PARTY = { friendly: '#338ced', enemy: '#eb6263' };
   const OTHER = '#8a8070';
 
   class StatsUI {
@@ -36,10 +36,10 @@
       }, label)));
     }
 
-    // Labels: heroes by current name, enemies by template name.
+    // Labels: player units by current name, enemy units by template name.
     names() {
       const out = {};
-      for (const m of this.app.data.heroParty.members) out['hero:' + m.uid] = G.Party.resolve(m, this.app.templates).name;
+      for (const m of this.app.data.playerParty.members) out['friendly:' + m.uid] = G.Party.resolve(m, this.app.templates).name;
       for (const [id, t] of Object.entries(this.app.templates)) out['enemy:' + id] = t.name;
       return out;
     }
@@ -79,7 +79,7 @@
 
       // Data
       const spec = H.length ? rec.series(s.metric, scope, s.group, this.names()) : { x: [], series: [], m };
-      // Colors follow the entity: each hero / enemy type keeps its slot across views.
+      // Colors follow the entity: each player unit / enemy type keeps its slot across views.
       const slots = s.colors || (s.colors = {});
       const slotFor = (k) => {
         if (!(k in slots)) { const used = new Set(Object.values(slots)); let i = 0; while (used.has(i) && i < PALETTE.length) i++; slots[k] = i % PALETTE.length; }
@@ -89,7 +89,7 @@
       for (const se of spec.series) counts[se.label] = (counts[se.label] || 0) + 1;
       for (const se of spec.series) {
         if (se.key === 'other') se.color = OTHER;
-        else if (s.group === 'parties' || se.key === 'battle') se.color = PARTY[se.team] || PARTY.hero;
+        else if (s.group === 'parties' || se.key === 'battle') se.color = PARTY[se.team] || PARTY.friendly;
         else se.color = slotFor(se.entity || se.key);
         // Same-name units in one battle: number them
         if (spec.single && s.group === 'units') {

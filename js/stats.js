@@ -45,8 +45,8 @@
       this.current = null;
     }
 
-    // Series key: heroes by party member, enemies by template (for history).
-    static seriesKey(u) { return u.team === 'hero' ? 'hero:' + (u.memberUid || u.id) : 'enemy:' + (u.templateId || u.name); }
+    // Series key: friendly units by party member, enemy units by template (for history).
+    static seriesKey(u) { return u.team === 'friendly' ? 'friendly:' + (u.memberUid || u.id) : 'enemy:' + (u.templateId || u.name); }
 
     begin(game, info = {}) {
       this.current = { battle: game.state.battle, info, units: new Map(), downSince: new Map() };
@@ -151,10 +151,10 @@
         let values;
         if (m.key === 'duration') values = H.map((r) => r.duration);
         else values = H.map((r, i) => { const w = H.slice(Math.max(0, i - 9), i + 1); return w.filter((b) => b.result === 'victory').length / w.length; });
-        return { m, x, series: [{ key: 'battle', label: m.key === 'winRate' ? 'Win rate (last 10)' : 'Battle', team: 'hero', values }], xTitle: 'Battle' };
+        return { m, x, series: [{ key: 'battle', label: m.key === 'winRate' ? 'Win rate (last 10)' : 'Battle', team: 'friendly', values }], xTitle: 'Battle' };
       }
 
-      // Which series exist (stable order: party first, heroes, enemy types)
+      // Which series exist (stable order: party first, friendly units, enemy types)
       const keysOf = (r) => r.units.map((u) => (group === 'parties' ? u.team : (scope === 'history' ? u.key : 'u' + u.id)));
       const order = [];
       const meta = {};
@@ -163,11 +163,11 @@
           const k = keysOf(r)[i];
           if (!meta[k]) {
             order.push(k);
-            meta[k] = { key: k, entity: u.key, team: u.team, label: group === 'parties' ? (u.team === 'hero' ? 'Party' : 'Enemies') : (names[u.key] || u.name) };
+            meta[k] = { key: k, entity: u.key, team: u.team, label: group === 'parties' ? (u.team === 'friendly' ? 'Party' : 'Enemies') : (names[u.key] || u.name) };
           }
         });
       }
-      order.sort((a, b) => (meta[a].team === meta[b].team ? 0 : meta[a].team === 'hero' ? -1 : 1));
+      order.sort((a, b) => (meta[a].team === meta[b].team ? 0 : meta[a].team === 'friendly' ? -1 : 1));
       // More than 8 series: keep 7, fold the rest into "Other" (no invented colors).
       let fold = null;
       if (order.length > 8) {

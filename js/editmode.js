@@ -33,7 +33,7 @@
 
     // ---- lookups -----------------------------------------------------------
     findMember(uid) {
-      for (const team of ['hero', 'enemy']) {
+      for (const team of ['friendly', 'enemy']) {
         const p = this.app.party(team);
         const m = p.members.find((x) => x.uid === uid);
         if (m) return { m, team, party: p };
