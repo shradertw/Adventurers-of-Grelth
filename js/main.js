@@ -54,12 +54,16 @@
     if (d.location && (d.version || 0) < 4) {
       for (const enc of location.encounters) enc.allowance = Math.round(enc.allowance * 10 / 3);
     }
-    return { templates, items, heroParty, location };
+    if (!Array.isArray(location.rooms)) location.rooms = Party.clone(cfg.defaults.location.rooms);
+    // Looted items: { itemId: count }, kept across battles.
+    const stash = {};
+    for (const [id, n] of Object.entries(d.stash || {})) if (n > 0) stash[id] = Math.floor(n);
+    return { templates, items, heroParty, location, stash };
   }
 
   // Base entries saved as diffs; custom entries in full.
   function serializeData(data) {
-    const cfg = G.CONFIG, out = { version: DATA_VERSION, templates: {}, items: {}, heroParty: data.heroParty, location: data.location };
+    const cfg = G.CONFIG, out = { version: DATA_VERSION, templates: {}, items: {}, heroParty: data.heroParty, location: data.location, stash: data.stash };
     for (const [id, t] of Object.entries(data.templates)) {
       const base = cfg.unitTemplates[id];
       const v = base ? Party.diff(base, t) : t;
@@ -126,7 +130,7 @@
       game.reset([
         ...Party.spawnList(app.data.heroParty.members, T, 'hero', app.items, cfg),
         ...Party.spawnList(app.enemyParty.members, T, 'enemy', app.items, cfg),
-      ], newBattle);
+      ], newBattle, app.data.location.rooms);
       if (!newBattle) app.recorder.current = null; // Edit Mode re-placements aren't recorded
       app.runtime.restartTimer = 0;
       app.ui.hidePopup();
@@ -142,6 +146,12 @@
 
     saveStats() {
       try { localStorage.setItem(STATS_KEY, JSON.stringify({ window: app.recorder.window, history: app.recorder.history })); } catch {}
+    },
+
+    resetLoot() {
+      for (const k of Object.keys(app.data.stash)) delete app.data.stash[k];
+      app.save();
+      app.ui.refresh(true);
     },
 
     clearData() {
@@ -209,6 +219,14 @@
       case 'disarm': log(`${d.unit.name} is disarmed`, 'status'); break;
       case 'regrip': log(`${d.unit.name} regrips`); break;
       case 'stun': log(`${d.unit.name} is stunned`, 'status'); break;
+      case 'looting': log('Enemies cleared', 'start'); break;
+      case 'chestOpen': {
+        const got = G.Game.chestItems(d.chest, app.items);
+        for (const id of got) app.data.stash[id] = (app.data.stash[id] || 0) + 1;
+        log(`${d.unit.name} opens ${d.chest.name}` + (got.length ? '' : ' · empty'), 'loot');
+        app.save();
+        break;
+      }
       case 'death': log(d.unit.team === 'hero' ? `${d.unit.name} is knocked out` : `${d.unit.name} dies`, d.unit.team === 'hero' ? 'defeat' : ''); break;
       case 'empty': if (!app.edit.on) log(!d.heroes ? 'Party empty' : 'No enemies', 'defeat'); break;
       case 'battleEnd':
