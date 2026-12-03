@@ -228,6 +228,15 @@
       const armorLine = `Armor · DR ${u.drFlat}/${pct(u.drPct)}`;
       const key = u.memberUid || 'u' + u.id;
 
+      const r = u.rangedData;
+      const rLo = r ? Math.round(r.damageBase + u.strength * r.strScale + r.diceCount) : 0;
+      const rHi = r ? Math.round(r.damageBase + u.strength * r.strScale + r.diceCount * r.diceSides) : 0;
+      const rangedLine = r ? `${r.name} · ${rLo}–${rHi}${r.pellets > 1 ? ' ×' + r.pellets : ''} · ${r.attackTime}s` : '';
+      const rangedSec = r ? det('r:' + key, 'sub', rangedLine, kv([
+        ['Type', r.type], ['Damage', `${r.damageBase}+${r.diceCount}d${r.diceSides}${r.strScale ? ' + Str×' + r.strScale : ''} ${r.dtype}`],
+        ['AV', r.attackValue], ['Range', `${r.rangeMin}–${r.rangeMax}`], ['Speed', r.projectileSpeed], ['Attack', `${r.attackTime}s`],
+        ['Pellets', r.pellets > 1 ? `${r.pellets} · ${r.spread}°` : '1'],
+      ])) : null;
       const weapon = det('w:' + key, 'sub', weaponLine, kv([
         ['Type', w.type],
         ['Damage', `${u.strength}+${w.damageBase}+${w.diceCount}d${w.diceSides}`],
@@ -260,7 +269,7 @@
         h('div', { class: 'card-sum' },
           h('div', { class: 'card-head' }, h('span', {}, u.name), h('span', { 'data-v': 'action' }, u.action)),
           h('div', { class: 'bar' }, h('span', { 'data-v': 'hpbar' })),
-          h('div', { class: 'card-line muted' }, h('span', { 'data-v': 'hp' }), ` · ${weaponLine} · DR ${u.drFlat}/${pct(u.drPct)}`)),
+          h('div', { class: 'card-line muted' }, h('span', { 'data-v': 'hp' }), ` · ${weaponLine}${r ? ' · ' + rangedLine : ''} · DR ${u.drFlat}/${pct(u.drPct)}`)),
         h('div', { class: 'card-body' },
           this.focusRow(u),
           kv([
@@ -272,7 +281,7 @@
             ['Move', u.moveSpeed], ['Size', u.radius], ['Cost', u.cost],
             ['Last', '', 'last'], ['Kills', u.kills, 'kills'], ['Dealt', u.damageDealt, 'dealt'],
           ]),
-          weapon, attacks, armor, body, this.expSection(u, det, kv, key)));
+          weapon, rangedSec, attacks, armor, body, this.expSection(u, det, kv, key)));
       card.dataset.uid = u.id;
       card.style.borderLeftColor = u.color;
       return card;

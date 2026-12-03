@@ -29,7 +29,11 @@
 
     xp(u, cat, key) { return ((u.famXp || {})[cat] || {})[key] || 0; },
 
-    weaponM(u, cfg) { return Exp.mult(Exp.xp(u, 'weapon', u.disarmed ? 'unarmed' : u.weaponData.type), u.E || 1, cfg); },
+    // Familiarity with the weapon an attack uses (ranged attacks use their own type).
+    weaponM(u, cfg, atk) {
+      const type = atk && atk.kind === 'ranged' ? atk.wtype : (u.disarmed ? 'unarmed' : u.weaponData.type);
+      return Exp.mult(Exp.xp(u, 'weapon', type), u.E || 1, cfg);
+    },
 
     enemyM(u, foe, cfg) {
       const xp = Exp.xp(u, 'enemy', foe.templateId) + cfg.experience.familyShare * Exp.xp(u, 'family', foe.family || '');
@@ -44,9 +48,9 @@
     },
 
     // Multipliers on attack value and defense value.
-    attackFactor(u, target, cfg) {
+    attackFactor(u, target, cfg, atk) {
       if (!cfg.experience) return 1;
-      return (u.E || 1) * Exp.factor(Exp.weaponM(u, cfg), cfg) * Exp.factor(Exp.enemyM(u, target, cfg), cfg);
+      return (u.E || 1) * Exp.factor(Exp.weaponM(u, cfg, atk), cfg) * Exp.factor(Exp.enemyM(u, target, cfg), cfg);
     },
     defenseFactor(target, attacker, zone, cfg) {
       if (!cfg.experience) return 1;

@@ -12,13 +12,13 @@
   const emptyFam = () => ({ weapon: {}, material: {}, enemy: {}, family: {} });
 
   const NUM_FIELDS = ['cost', 'maxHp', 'strength', 'dexterity', 'endurance', 'dodge', 'moveSpeed', 'radius', 'experience'];
-  const STR_FIELDS = ['name', 'team', 'family', 'shape', 'color', 'sprite', 'weapon', 'focus', 'focusMod'];
+  const STR_FIELDS = ['name', 'team', 'family', 'shape', 'color', 'sprite', 'weapon', 'ranged', 'focus', 'focusMod'];
   const FIELDS = [...STR_FIELDS, ...NUM_FIELDS];
   // Fields from before weapons/armor; stripped from old saves.
   const OBSOLETE = ['damageMin', 'damageMax', 'missChance', 'attackRange', 'attackCooldown', 'aoeRadius'];
   const SLOTS = ['head', 'torso', 'arms', 'hands', 'legs', 'feet'];
   const emptyArmor = () => ({ head: '', torso: '', arms: '', hands: '', legs: '', feet: '' });
-  const TENDENCY_KEYS = ['head', 'torso', 'arms', 'hands', 'legs', 'feet', 'slash', 'thrust', 'strike', 'bite', 'shove', 'kick'];
+  const TENDENCY_KEYS = ['head', 'torso', 'arms', 'hands', 'legs', 'feet', 'slash', 'thrust', 'strike', 'bite', 'shove', 'kick', 'shoot', 'throw'];
   const neutralTendencies = () => Object.fromEntries(TENDENCY_KEYS.map((k) => [k, 1]));
 
   const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -28,7 +28,7 @@
 
   const FALLBACK = {
     name: 'Unknown', team: 'enemy', cost: 1, maxHp: 50, strength: 3, dexterity: 3, endurance: 4, dodge: 3,
-    moveSpeed: 12, radius: 3, shape: 'circle', color: '#888888', sprite: '', weapon: '',
+    moveSpeed: 12, radius: 3, shape: 'circle', color: '#888888', sprite: '', weapon: '', ranged: '',
     experience: 1, family: '', focus: 'optimal', focusMod: 'any',
   };
   const FOCUS = ['optimal', 'lifetime', 'healthiest', 'weakest', 'mostDangerous', 'leastDangerous', 'incapacitated'];
@@ -226,7 +226,7 @@
       const out = { format: 'grelth-unit', version: 2, id: id || Party.slug(def.name) };
       Object.assign(out, Party.sanitize(def));
       out.items = {};
-      for (const iid of [def.weapon, ...SLOTS.map((s) => (def.armor || {})[s])]) {
+      for (const iid of [def.weapon, def.ranged, ...SLOTS.map((s) => (def.armor || {})[s])]) {
         if (iid && items[iid]) out.items[iid] = Combat().sanitizeItem(items[iid]);
       }
       return JSON.stringify(out, null, 2);
@@ -270,6 +270,7 @@
         const remap = {};
         for (const it of its) remap[it.id] = addItem(it.id, it.item);
         if (def.weapon && remap[def.weapon]) def.weapon = remap[def.weapon];
+        if (def.ranged && remap[def.ranged]) def.ranged = remap[def.ranged];
         for (const s of SLOTS) if (def.armor[s] && remap[def.armor[s]]) def.armor[s] = remap[def.armor[s]];
         const nid = Party.uniqueId(id || def.name, templates);
         templates[nid] = Object.assign(def, { custom: true });

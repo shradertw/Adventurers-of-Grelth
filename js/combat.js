@@ -15,6 +15,13 @@
 
   const WEAPON_NUM = ['damageBase', 'diceCount', 'diceSides', 'attackValue', 'deflect', 'weight', 'reach', 'aoeRadius'];
   const WEAPON_STR = ['name', 'type'];
+  // Ranged weapons (ranged: true) add these. Damage per projectile =
+  // damageBase + dice + strength * strScale. pellets fan out over spread degrees.
+  const RANGED_NUM = ['damageBase', 'diceCount', 'diceSides', 'strScale', 'attackValue', 'rangeMin', 'rangeMax',
+    'projectileSpeed', 'attackTime', 'pellets', 'spread', 'stance', 'weight'];
+  const RANGED_STR = ['name', 'type', 'verb', 'dtype', 'projectile'];
+  const RANGED_BASE = { name: 'Ranged', type: 'thrown', verb: 'throw', dtype: 'blunt', projectile: 'rock', damageBase: 1, diceCount: 1, diceSides: 2,
+    strScale: 0, attackValue: 3, rangeMin: 0, rangeMax: 10, projectileSpeed: 30, attackTime: 1.5, pellets: 1, spread: 0, stance: 0.5, weight: 0 };
   const ARMOR_NUM = ['drFlat', 'drPct', 'hindrance'];
   const ARMOR_STR = ['name', 'slot', 'material'];
 
@@ -31,13 +38,30 @@
   }
 
   const Combat = {
-    SLOTS, DTYPES, ZONES, LOCATIONS, DEFAULT_COVERAGE, WEAPON_NUM, WEAPON_STR, ARMOR_NUM, ARMOR_STR, FISTS,
+    SLOTS, DTYPES, ZONES, LOCATIONS, DEFAULT_COVERAGE, WEAPON_NUM, WEAPON_STR, RANGED_NUM, RANGED_STR, ARMOR_NUM, ARMOR_STR, FISTS,
 
     location(id) { return LOCATIONS.find((l) => l.id === id); },
 
+    // Melee weapon (ranged items don't count; none = fists).
     weaponOf(def, items) {
       const w = items[def.weapon];
-      return w && w.kind === 'weapon' ? Object.assign({ deflect: 0 }, w) : FISTS;
+      return w && w.kind === 'weapon' && !w.ranged ? Object.assign({ deflect: 0 }, w) : FISTS;
+    },
+
+    // Ranged weapon or null.
+    rangedOf(def, items) {
+      const w = items[def.ranged];
+      return w && w.kind === 'weapon' && w.ranged ? Object.assign({}, RANGED_BASE, w) : null;
+    },
+
+    // The ranged attack: one per weapon; range is the gap (edge to edge) to the target.
+    rangedAttack(r) {
+      return {
+        name: r.verb === 'shoot' ? 'shoot' : 'throw', kind: 'ranged', dtype: r.dtype, power: 1, av: 0,
+        stance: r.stance, stun: 1, min: r.rangeMin, max: r.rangeMax, cooldown: r.attackTime, zones: ZONES,
+        wtype: r.type, speed: r.projectileSpeed, pellets: Math.max(1, Math.round(r.pellets)), spread: r.spread,
+        projectile: r.projectile, strScale: r.strScale, weapon: r,
+      };
     },
 
     armorOf(def, items) {
@@ -109,17 +133,20 @@
     // All combat numbers derived from stats + gear (static for the battle).
     derive(def, items, cfg) {
       const w = Combat.weaponOf(def, items);
+      const rw = Combat.rangedOf(def, items);
       const armor = Combat.armorOf(def, items);
       const hindrance = +armor.reduce((s, p) => s + (+p.hindrance || 0), 0).toFixed(3);
       const [damageMin, damageMax] = Combat.damageRange(def.strength, w);
       const attacks = Combat.attacksFor(def, w, cfg);
+      if (rw) attacks.push(Combat.rangedAttack(rw));
       const za = Combat.zoneArmor(armor, cfg);
       const main = attacks.find((a) => a.kind === 'weapon') || attacks[0];
       return {
         weaponData: Object.assign({ id: def.weapon || '' }, w),
         armorData: armor,
         attacks,
-        ranged: !!(cfg.archetypes[w.type] || {}).ranged,
+        rangedData: rw ? Object.assign({ id: def.ranged }, rw) : null,
+        ranged: !!rw,
         zoneArmor: za,
         attack: w.attackValue + def.dexterity,
         deflect: w.deflect || 0,
@@ -141,6 +168,7 @@
 
     // ---- per-hit math ------------------------------------------------------
     attackValue(u, atk) {
+      if (atk.kind === 'ranged') return atk.weapon.attackValue + u.dexterity + atk.av;
       const w = u.disarmed ? FISTS : u.weaponData;
       return w.attackValue + u.dexterity + atk.av;
     },
@@ -163,6 +191,12 @@
         const k = cfg.bodyAttacks.kick;
         return Math.max(1, Math.round((u.strength * k.damageStr + 1 + Math.floor(rng() * k.diceSides)) * cfg.body.zones[zone].damage));
       }
+      if (atk.kind === 'ranged') { // one projectile
+        const r = atk.weapon;
+        let d = r.damageBase + u.strength * r.strScale;
+        for (let i = 0; i < r.diceCount; i++) d += 1 + Math.floor(rng() * r.diceSides);
+        return Math.max(1, Math.round(d * cfg.body.zones[zone].damage * (u.damageMult || 1) * (u.E || 1)));
+      }
       const w = u.disarmed ? FISTS : u.weaponData;
       let d = u.strength + w.damageBase;
       for (let i = 0; i < w.diceCount; i++) d += 1 + Math.floor(rng() * w.diceSides);
@@ -175,6 +209,10 @@
       if (atk.kind === 'kick') {
         const k = cfg.bodyAttacks.kick;
         return (u.strength * k.damageStr + (k.diceSides + 1) / 2) * cfg.body.zones[zone].damage;
+      }
+      if (atk.kind === 'ranged') { // all projectiles
+        const r = atk.weapon;
+        return (r.damageBase + u.strength * r.strScale + r.diceCount * (r.diceSides + 1) / 2) * atk.pellets * cfg.body.zones[zone].damage * (u.damageMult || 1) * (u.E || 1);
       }
       const w = u.disarmed ? FISTS : u.weaponData;
       return (u.strength + w.damageBase + w.diceCount * (w.diceSides + 1) / 2) * atk.power * cfg.body.zones[zone].damage * (u.damageMult || 1) * (u.E || 1);
@@ -193,6 +231,13 @@
       const num = kind === 'weapon' ? WEAPON_NUM : ARMOR_NUM;
       const str = kind === 'weapon' ? WEAPON_STR : ARMOR_STR;
       const t = { kind };
+      if (kind === 'weapon' && o.ranged) {
+        t.ranged = true;
+        for (const k of RANGED_STR) t[k] = typeof o[k] === 'string' ? o[k] : RANGED_BASE[k];
+        for (const k of RANGED_NUM) { const v = Number(o[k]); t[k] = Number.isFinite(v) ? v : RANGED_BASE[k]; }
+        if (!DTYPES.includes(t.dtype)) t.dtype = 'pierce';
+        return t;
+      }
       for (const k of str) t[k] = typeof o[k] === 'string' ? o[k] : base[k];
       for (const k of num) { const v = Number(o[k]); t[k] = Number.isFinite(v) ? v : base[k]; }
       if (kind === 'armor') {

@@ -50,6 +50,24 @@ Each attack targets one of 14 body locations (head, torso, left/right hand, fore
 
 All constants live in `CONFIG.body`, `archetypes`, `bodyAttacks`, `combat`, `meters`, `ai`.
 
+## Ranged weapons
+Units carry a **melee** weapon (`weapon`) and a **ranged** weapon (`ranged`). Defaults: Adventurer Bow, Imp Rock, Grunt Javelin.
+
+| Weapon | Damage / projectile | Range | Speed | Attack |
+|---|---|---|---|---|
+| Bow | 3–6 + ½ Str | 4–25 | 60 | 1.5 s |
+| Crossbow | 7–12 | 4–60 | 120 | 3 s |
+| Flintlock | 11–18 | 2–18 | 250 | 3.5 s |
+| Blunderbuss | 1 × 10 pellets, 10° cone | 0–10 | 30 | 4 s |
+| Rock | 2–4 + Str | 0–10 | 25 | 1 s |
+| Slingshot | 2–4 + ½ Str | 2–30 | 90 | 1.3 s |
+| Javelin | 5–10 + Str | 3–30 | 50 | 2 s |
+
+- Projectiles fly at the target's position when fired. The first **enemy** on the path rolls to dodge (allies are passed through); defense × (1 + 0.5 × seconds of flight). A dodged shot keeps flying. A target that moves off the line isn't hit.
+- A unit holds at ~90% of its max range and shoots if its ranged DPS ≥ its melee DPS; otherwise it advances to melee and fires on the way whenever ranged is ready and in reach. Inside the minimum range it fights in melee.
+- Focus mod **Ranged / Physical** now filters by whether a foe holds a ranged weapon.
+- Constants: `CONFIG.combat.projectileDodge / projectileHitPad / projectileOvershoot`, `CONFIG.ai.rangedHold / rangedPreference`.
+
 ## Targeting
 Each unit has a **Focus** and a **Mod** (template default; heroes override per member, also from their Party card).
 | Focus | Picks |

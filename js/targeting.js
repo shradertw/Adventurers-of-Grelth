@@ -24,25 +24,31 @@
   const Targeting = {
     FOCUS, FOCUS_LABELS, MODS, MOD_LABELS,
 
-    // Main attack (highest power weapon attack; fists when disarmed).
+    // Main melee attack (highest power weapon attack; fists when disarmed).
     primary(u) {
       const atks = (u.disarmed ? u.fistAttacks : u.attacks) || [];
       const w = atks.filter((a) => a.kind === 'weapon');
       return w.reduce((a, b) => (b.power > a.power ? b : a), w[0]);
     },
 
-    // Expected damage per second attacker `a` deals to `b` with its main attack (torso).
+    // Expected damage per second attacker `a` deals to `b`: the better of its main
+    // melee attack and its ranged attack (torso).
     dps(a, b, cfg) {
-      const C = Combat(), X = Exp(), atk = Targeting.primary(a);
-      if (!atk) return 0;
-      const z = cfg.body.zones.torso;
-      const p = C.hitChance(C.attackValue(a, atk) * X.attackFactor(a, b, cfg),
-        C.defenseValue(b, false, cfg) * X.defenseFactor(b, a, 'torso', cfg) * z.hitDifficulty);
-      const raw = C.expectedRaw(a, atk, 'torso', cfg);
-      const za = b.zoneArmor.torso;
-      let dmg = Math.max(cfg.combat.minDamage, (raw - za.drFlat) * (1 - za[atk.dtype]));
-      if (b.down) dmg *= cfg.combat.downedDamage;
-      return (p * dmg) / Math.max(0.05, atk.cooldown);
+      const C = Combat(), AI = req('ai.js', 'AI');
+      const atks = [Targeting.primary(a)];
+      if (!a.disarmed) { const r = (a.attacks || []).find((x) => x.kind === 'ranged'); if (r) atks.push(r); }
+      let best = 0;
+      for (const atk of atks) {
+        if (!atk) continue;
+        const p = AI.hitChance(a, b, atk, 'torso', false, cfg);
+        const raw = C.expectedRaw(a, atk, 'torso', cfg);
+        const za = b.zoneArmor.torso;
+        const per = atk.kind === 'ranged' ? atk.pellets : 1;
+        let dmg = Math.max(cfg.combat.minDamage, (raw / per - za.drFlat) * (1 - za[atk.dtype])) * per;
+        if (b.down) dmg *= cfg.combat.downedDamage;
+        best = Math.max(best, (p * dmg) / Math.max(0.05, atk.cooldown));
+      }
+      return best;
     },
 
     ttk(u, f, cfg) { return f.hp / Math.max(0.01, Targeting.dps(u, f, cfg)); },

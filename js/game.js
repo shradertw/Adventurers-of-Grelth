@@ -30,6 +30,7 @@
       this.fx = [];        // floating text
       this.impacts = [];   // AoE impact rings
       this.attackFx = [];  // slash / strike / thrust / shove / kick visuals
+      this.projectiles = [];
     }
 
     static emptyStats() {
@@ -62,6 +63,7 @@
       this.fx = [];
       this.impacts = [];
       this.attackFx = [];
+      this.projectiles = [];
       if (newBattle) this.state.battle += 1;
       this.state.time = 0;
       this.state.result = '';
@@ -148,6 +150,7 @@
 
       for (const u of this.units) if (u.alive) this.updateMeters(u, dt);
       for (const u of this.units) if (u.alive) this.think(u, dt);
+      this.updateProjectiles(dt);
       this.separate();
       this.checkEnd();
     }
@@ -211,11 +214,17 @@
       const speed = u.moveSpeed * u.slowMult * dt;
       const dx = (target.x - u.x) / best, dy = (target.y - u.y) / best;
 
-      // Movement: hold the primary attack's range band.
-      u.wantsSpace = primary.min > 0 && gap < primary.min;
-      if (gap > primary.max) {
+      // Movement: with a ranged weapon and the foe beyond its minimum range, close to
+      // its max range and hold (shoot). Otherwise hold the main melee attack's band.
+      const rAtk = u.disarmed ? null : attacks.find((a) => a.kind === 'ranged');
+      // Hold at range only if shooting out-damages the main melee attack; otherwise
+      // advance (still firing whenever the ranged attack is ready and in reach).
+      const shooting = !!rAtk && gap >= rAtk.min && this.rangedBetter(u, target, rAtk, primary);
+      const band = shooting ? rAtk : primary;
+      u.wantsSpace = !shooting && primary.min > 0 && gap < primary.min;
+      if (gap > band.max) {
         u.action = 'moving';
-        const stepLen = Math.min(speed, gap - primary.max + 0.01);
+        const stepLen = Math.min(speed, gap - (shooting ? band.max * ai.rangedHold : band.max) + 0.01);
         const [sx, sy] = this.steer(u, target, dx, dy, stepLen);
         u.x += sx * stepLen;
         u.y += sy * stepLen;
@@ -234,6 +243,9 @@
         u.x -= dx * stepLen;
         u.y -= dy * stepLen;
         this.clampToRoom(u);
+      } else if (shooting) {
+        u.action = 'shooting';
+        u.stuckTime = 0;
       } else if (gap > primary.min + (primary.max - primary.min) * ai.pressTo) {
         // In range but press closer toward the preferred spot in the band.
         u.action = 'attacking';
@@ -286,6 +298,7 @@
       u.lunge = cfg.fx.lungeTime;
       u.lungeDx = Math.cos(ang); u.lungeDy = Math.sin(ang);
       const loc = (c.side ? c.side + c.zone[0].toUpperCase() + c.zone.slice(1) : c.zone);
+      if (atk.kind === 'ranged') { this.fire(u, target, c, ang, loc); return; }
 
       const behind = AI().isBehind(u, target, cfg);
       const X = Exp(), xg = cfg.experience ? cfg.experience.gain : null;
@@ -323,8 +336,95 @@
       }
     }
 
+    // Expected damage per second of the ranged attack vs the main melee attack.
+    rangedBetter(u, target, rAtk, melee) {
+      const cfg = this.config, A = AI(), C = Combat();
+      const dps = (atk) => {
+        if (!atk) return 0;
+        const per = atk.kind === 'ranged' ? atk.pellets : 1;
+        const za = target.zoneArmor.torso;
+        const dmg = Math.max(cfg.combat.minDamage, (C.expectedRaw(u, atk, 'torso', cfg) / per - za.drFlat) * (1 - za[atk.dtype])) * per;
+        return (A.hitChance(u, target, atk, 'torso', false, cfg) * dmg) / Math.max(0.05, atk.cooldown);
+      };
+      return dps(rAtk) >= dps(melee) * cfg.ai.rangedPreference;
+    }
+
+    // ---- projectiles -------------------------------------------------------
+    // Launch one projectile per pellet toward the target's current position.
+    fire(u, target, c, ang, loc) {
+      const cfg = this.config, atk = c.atk, xg = cfg.experience ? cfg.experience.gain : null;
+      if (xg) { Exp().gain(u, 'weapon', atk.wtype, xg.attack); Exp().engage(u, target, xg.engage); Exp().engage(target, u, xg.engage); }
+      this.stats.attacks += atk.pellets - 1;
+      const maxDist = (atk.max + u.radius + target.radius) * cfg.combat.projectileOvershoot + 2;
+      for (let i = 0; i < atk.pellets; i++) {
+        const a = ang + (atk.spread ? (this.rng() - 0.5) * atk.spread * Math.PI / 180 : 0);
+        this.projectiles.push({
+          owner: u, team: u.team, targetId: target.id, atk, zone: c.zone, side: c.side, loc,
+          x: u.x + Math.cos(a) * u.radius, y: u.y + Math.sin(a) * u.radius,
+          vx: Math.cos(a) * atk.speed, vy: Math.sin(a) * atk.speed, angle: a,
+          travelled: 0, flight: 0, maxDist, ignore: [], contacted: false, pellet: atk.pellets > 1,
+          kind: atk.projectile, color: u.color,
+        });
+      }
+    }
+
+    // Move projectiles; the first enemy on the path (allies are passed through)
+    // rolls to dodge. A dodged projectile keeps flying.
+    updateProjectiles(dt) {
+      const cfg = this.config, pad = cfg.combat.projectileHitPad, keep = [];
+      for (const p of this.projectiles) {
+        let x0 = p.x, y0 = p.y, left = dt, done = false;
+        while (left > 0 && !done) {
+          const x1 = x0 + p.vx * left, y1 = y0 + p.vy * left;
+          const sx = x1 - x0, sy = y1 - y0, len2 = sx * sx + sy * sy || 1e-9;
+          let hit = null, ht = Infinity;
+          for (const v of this.units) {
+            if (!v.alive || v.team === p.team || p.ignore.includes(v.id)) continue;
+            const t = Math.max(0, Math.min(1, ((v.x - x0) * sx + (v.y - y0) * sy) / len2));
+            const d = Math.hypot(x0 + sx * t - v.x, y0 + sy * t - v.y);
+            if (d <= v.radius + pad && t < ht) { ht = t; hit = v; }
+          }
+          if (!hit) { p.flight += left; p.travelled += Math.sqrt(len2); x0 = x1; y0 = y1; left = 0; break; }
+          // Contact
+          const used = left * ht;
+          p.flight += used; p.travelled += Math.sqrt(len2) * ht; left -= used;
+          x0 += sx * ht; y0 += sy * ht;
+          p.contacted = p.contacted || hit.id === p.targetId;
+          const zone = hit.id === p.targetId ? p.zone : 'torso';
+          const loc = hit.id === p.targetId ? p.loc : 'torso';
+          const behind = AI().isBehind(p.owner, hit, cfg);
+          if (this.rng() < AI().hitChance(p.owner, hit, p.atk, zone, behind, cfg, p.flight)) {
+            let raw = Combat().rollRaw(p.owner, p.atk, zone, cfg, this.rng);
+            const crit = zone === 'torso' && behind;
+            if (crit) { raw = Math.round(raw * cfg.body.zones.torso.critBehind); this.stats.crits += 1; }
+            if (cfg.experience) Exp().gain(p.owner, 'weapon', p.atk.wtype, cfg.experience.gain.hit);
+            this.applyHit(p.owner, hit, p.atk, zone, hit.id === p.targetId ? p.side : '', loc, raw, crit, false, p.pellet);
+            done = true;
+          } else {
+            this.stats.misses += 1;
+            if (!p.pellet) this.addText(hit, 'miss', '#aaa');
+            this.emit('miss', { attacker: p.owner, target: hit, atk: p.atk, loc, pellet: p.pellet });
+            p.ignore.push(hit.id);
+          }
+        }
+        if (done) continue;
+        p.x = x0; p.y = y0;
+        if (p.travelled > p.maxDist || p.x < -5 || p.y < -5 || p.x > cfg.room.size + 5 || p.y > cfg.room.size + 5) {
+          // Never reached its target (it moved away or the shot drifted): a miss.
+          if (!p.contacted) {
+            const tg = this.unitById(p.targetId);
+            this.stats.misses += 1;
+            if (tg) this.emit('miss', { attacker: p.owner, target: tg, atk: p.atk, loc: p.loc, pellet: p.pellet, wide: true });
+          }
+          continue;
+        }
+        keep.push(p);
+      }
+      this.projectiles = keep;
+    }
+
     // Damage + zone effects from one landed hit.
-    applyHit(u, target, atk, zone, side, loc, raw, crit, splash = false) {
+    applyHit(u, target, atk, zone, side, loc, raw, crit, splash = false, pellet = false) {
       const cfg = this.config, C = Combat(), m = cfg.meters, z = cfg.body.zones[zone], t = this.state.time;
       let dmg = C.reduce(raw, target, zone, atk.dtype, cfg);
       if (target.down && dmg > 0) dmg = Math.round(dmg * cfg.combat.downedDamage);
@@ -382,7 +482,7 @@
         target.vy += ((target.y - u.y) / d) * k;
       }
 
-      this.emit('hit', { attacker: u, target, damage: dmg, raw, atk, loc, crit, splash, effects: fx });
+      this.emit('hit', { attacker: u, target, damage: dmg, raw, atk, loc, crit, splash, pellet, effects: fx });
       if (dmg > 0) this.applyDamage(u, target, dmg);
       else { target.hitFlash = cfg.fx.hitFlashTime; this.addText(target, atk.name, '#ddd'); }
       for (const e of fx) this.emit(e, { unit: target, by: u });

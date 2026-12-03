@@ -188,7 +188,7 @@
     }
   });
 
-  const VERB = { slash: 'slashes', thrust: 'thrusts at', strike: 'strikes', shove: 'shoves', kick: 'kicks', bite: 'bites' };
+  const VERB = { slash: 'slashes', thrust: 'thrusts at', strike: 'strikes', shove: 'shoves', kick: 'kicks', bite: 'bites', shoot: 'shoots', throw: 'throws at' };
   const where = (d) => (d.atk.kind === 'shove' ? d.target.name : `${d.target.name}'s ${(G.Combat.location(d.loc) || { label: d.loc }).label}`);
   game.on((type, d) => {
     switch (type) {
@@ -196,13 +196,14 @@
       case 'hit': {
         const blocked = d.raw - d.damage;
         let t = `${d.attacker.name} ${VERB[d.atk.name] || d.atk.name} ${where(d)}`;
+        if (d.atk.kind === 'ranged') t = `${d.attacker.name}'s ${d.atk.weapon.name.toLowerCase()}${d.pellet ? ' pellet' : ''} hits ${where(d)}`;
         if (d.damage > 0) t += ` for ${d.damage}` + (blocked > 0 ? ` (${d.raw}−${blocked})` : '');
         if (d.crit) t += ' · crit';
         if (d.splash) t += ' · splash';
         log(t, d.crit ? 'crit' : '');
         break;
       }
-      case 'miss': log(`${d.attacker.name} ${VERB[d.atk.name] || d.atk.name} ${where(d)} · miss`, 'miss'); break;
+      case 'miss': if (d.pellet) break; log(`${d.attacker.name} ${VERB[d.atk.name] || d.atk.name} ${where(d)} · miss`, 'miss'); break;
       case 'down': log(`${d.unit.name} is down`, 'status'); break;
       case 'getUp': log(`${d.unit.name} gets up`); break;
       case 'disarm': log(`${d.unit.name} is disarmed`, 'status'); break;

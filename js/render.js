@@ -89,6 +89,7 @@
 
       // Attack visuals
       for (const a of game.attackFx) this.attackFx(a);
+      for (const p of game.projectiles || []) this.projectile(p);
 
       // AoE impact rings
       for (const i of game.impacts) {
@@ -276,6 +277,36 @@
           ctx.lineTo(a.tx + Math.cos(ang) * r1, a.ty + 2 + Math.sin(ang) * r1);
           ctx.stroke();
         }
+      }
+      ctx.restore();
+    }
+
+    // Arrows/bolts/javelins: lines along the flight; bullets/pellets: dots; rocks/stones: circles.
+    projectile(p) {
+      const ctx = this.ctx, dx = Math.cos(p.angle), dy = Math.sin(p.angle);
+      ctx.save();
+      ctx.lineCap = 'round';
+      const line = (len, w, color, head) => {
+        ctx.strokeStyle = color; ctx.lineWidth = w;
+        ctx.beginPath(); ctx.moveTo(p.x - dx * len, p.y - dy * len); ctx.lineTo(p.x, p.y); ctx.stroke();
+        if (head) {
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(p.x + dx * head, p.y + dy * head);
+          ctx.lineTo(p.x - dy * head * 0.6, p.y + dx * head * 0.6);
+          ctx.lineTo(p.x + dy * head * 0.6, p.y - dx * head * 0.6);
+          ctx.closePath(); ctx.fill();
+        }
+      };
+      const dot = (r, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill(); };
+      switch (p.kind) {
+        case 'arrow': line(2.6, 0.3, '#e8dcc0', 0.6); break;
+        case 'bolt': line(1.8, 0.45, '#cfc3a8', 0.6); break;
+        case 'javelin': line(4.5, 0.4, '#c9a46a', 0.7); break;
+        case 'bullet': dot(0.4, '#f4ead8'); break;
+        case 'pellet': dot(0.28, '#f4ead8'); break;
+        case 'stone': dot(0.45, '#a89f90'); break;
+        default: dot(0.7, '#8f8576'); // rock
       }
       ctx.restore();
     }
