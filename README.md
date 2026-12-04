@@ -93,12 +93,12 @@ Units carry a **melee** weapon (`weapon`) and a **ranged** weapon (`ranged`). De
 
 | Weapon | Damage / projectile | Range | Speed | Attack | Accuracy |
 |---|---|---|---|---|---|
-| Bow | 3–6 + ½ Str | 20–25 | 120 | 1.5 s | 7 |
-| Crossbow | 7–12 | 20–60 | 240 | 3 s | 9 |
-| Flintlock | 11–18 | 20–45 | 500 | 3.5 s | 5 |
-| Blunderbuss | 1 × 10 pellets, 10° cone | 20–30 | 60 | 4 s | 3 |
+| Bow | 3–6 + ½ Str | 20–50 | 120 | 1.5 s | 7 |
+| Crossbow | 7–12 | 20–120 | 240 | 3 s | 9 |
+| Flintlock | 11–18 | 20–90 | 500 | 3.5 s | 5 |
+| Blunderbuss | 1 × 10 pellets, 10° cone | 20–60 | 60 | 4 s | 3 |
 | Rock | 2–4 + Str | 20–70 | 50 | 1 s | 4 |
-| Slingshot | 2–4 + ½ Str | 20–30 | 180 | 1.3 s | 6 |
+| Slingshot | 2–4 + ½ Str | 20–60 | 180 | 1.3 s | 6 |
 | Javelin | 5–10 + Str | 20–60 | 100 | 2 s | 6 |
 
 - **Accuracy** = weapon accuracy + unit **Finesse** (Adventurer 6, Rat 2, Imp 5, Grunt 4, Ogre 1).
