@@ -272,9 +272,11 @@
         }
         ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
       }
-      // Bleeding: red droplet overhead (beside the stun dots if both).
+      // Bleeding: red droplet overlapping the unit's upper-right corner.
       if (u.bleed && u.bleed.stacks > 0) {
-        const dx = x + (u.stunned > 0 ? r + 1.2 : 0), dy = y - r - 5.3;
+        // Upper-right of the unit's shape, following the squish when disabled.
+        const ky = disabled ? 0.65 : 1, oy = disabled ? r * 0.35 : 0;
+        const dx = x + r * 0.7, dy = y + oy - r * 0.7 * ky;
         ctx.fillStyle = '#d42a2a'; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 0.25;
         ctx.beginPath();
         ctx.moveTo(dx, dy - 1.3);
@@ -283,13 +285,13 @@
         ctx.bezierCurveTo(dx - 0.85, dy - 0.15, dx - 0.35, dy - 0.6, dx, dy - 1.3);
         ctx.fill(); ctx.stroke();
       }
-      // Stunned: dots circling overhead
+      // Stunned: dots circling just above the squished unit, under the bars
       if (u.stunned > 0) {
         const now = this.game.state.time * 6;
         ctx.fillStyle = '#ffe066';
         for (let i = 0; i < 3; i++) {
           const a = now + (i * Math.PI * 2) / 3;
-          ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * 0.8, y - r - 4.4 + Math.sin(a) * 0.6, 0.45, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * 0.8, y - r * 0.3 - 1 + Math.sin(a) * 0.6, 0.45, 0, Math.PI * 2); ctx.fill();
         }
       }
     }
