@@ -245,6 +245,9 @@
       case 'disarm': log(`${d.unit.name} is disarmed`, 'status'); break;
       case 'regrip': log(`${d.unit.name} regrips`); break;
       case 'stun': log(`${d.unit.name} is stunned`, 'status'); break;
+      case 'slow': log(`${d.unit.name} is slowed`, 'status'); break;
+      case 'bleed': log(`${d.unit.name} is bleeding`, 'status'); break;
+      case 'concussed': log(`${d.unit.name} is concussed`, 'status'); break;
       case 'looting': log('Enemies cleared', 'start'); break;
       case 'chestOpen': log(`${d.unit.name} opens ${d.chest.name}` + (d.items.length ? '' : ' · empty'), 'loot'); break;
       case 'pickup': {

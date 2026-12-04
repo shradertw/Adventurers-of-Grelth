@@ -258,8 +258,8 @@
         ctx.closePath();
         ctx.fill();
       }
-      // Slowed: down chevrons under the unit, 1-3 by severity.
-      const nCh = u.slowMult <= 0.5 ? 3 : u.slowMult <= 0.7 ? 2 : u.slowMult <= 0.9 ? 1 : 0;
+      // Slowed: down chevrons under the unit, one per Slow stack (max 3 shown).
+      const nCh = Math.min(3, (u.slowStacks || []).length);
       if (nCh) {
         const by = y + r + 1.2, w = 0.9, gap = 2.1;
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -271,6 +271,17 @@
           }
         }
         ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+      }
+      // Bleeding: red droplet overhead (beside the stun dots if both).
+      if (u.bleed && u.bleed.stacks > 0) {
+        const dx = x + (u.stunned > 0 ? r + 1.2 : 0), dy = y - r - 4.6;
+        ctx.fillStyle = '#d42a2a'; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 0.25;
+        ctx.beginPath();
+        ctx.moveTo(dx, dy - 1.3);
+        ctx.bezierCurveTo(dx + 0.35, dy - 0.6, dx + 0.85, dy - 0.15, dx + 0.85, dy + 0.35);
+        ctx.arc(dx, dy + 0.35, 0.85, 0, Math.PI);
+        ctx.bezierCurveTo(dx - 0.85, dy - 0.15, dx - 0.35, dy - 0.6, dx, dy - 1.3);
+        ctx.fill(); ctx.stroke();
       }
       // Stunned: dots circling overhead
       if (u.stunned > 0) {

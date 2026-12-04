@@ -202,6 +202,12 @@
         set('grip', `${Math.round(u.grip)}/${u.maxGrip}`);
         set('slow', `${Math.round(u.slowMult * 100)}%`);
         set('weak', `${Math.round(u.damageMult * 100)}%`);
+        set('fin', u.finesse); set('agi', u.agility); set('int', u.intelligence);
+        const fx = [];
+        if (u.slowStacks && u.slowStacks.length) fx.push(`Slow ×${u.slowStacks.length}`);
+        if (u.bleed && u.bleed.stacks) fx.push(`Bleed ×${u.bleed.stacks} ${Math.ceil(u.bleed.left)}s`);
+        if (u.concussed && u.concussed.length) fx.push(`Conc ×${u.concussed.length}`);
+        set('fx', fx.join(' · ') || '–');
         set('last', u.lastAttack || '–');
         const tg = u.alive && u.targetId ? app.game.unitById(u.targetId) : null;
         set('target', tg ? tg.name : '–');
@@ -323,8 +329,8 @@
           kv([
             ['Target', '', 'target'],
             ['Stance', '', 'stance'], ['Grip', '', 'grip'],
-            ['Speed', '', 'slow'], ['Damage', '', 'weak'],
-            ['Str', u.strength], ['Dex', u.dexterity], ['Fin', u.finesse], ['Con', u.constitution], ['End', `${u.endurance} · ${+(u.stanceRegen * (u.E || 1)).toFixed(1)}/s`],
+            ['Speed', '', 'slow'], ['Damage', '', 'weak'], ['Effects', '', 'fx'],
+            ['Str', u.strength], ['Dex', u.dexterity], ['Fin', '', 'fin'], ['Agi', '', 'agi'], ['Int', '', 'int'], ['Con', u.constitution], ['End', `${u.endurance} · ${+(u.stanceRegen * (u.E || 1)).toFixed(1)}/s`],
             ['Attack', u.attack], ['Dodge', `${u.dodge} − ${u.hindrance} = ${u.dodgeEff}`], ['Deflect', u.deflect],
             ['Move', u.moveSpeed], ['Size', u.radius], ['Cost', u.cost],
             ['Last', '', 'last'], ['Kills', u.kills, 'kills'], ['Dealt', u.damageDealt, 'dealt'],

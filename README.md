@@ -58,16 +58,19 @@ Each attack targets one of 14 body locations (head, torso, left/right hand, fore
 
 | Zone | Effect |
 |---|---|
-| Head | ×1.5 damage, stun (Strike: more stun), hard to hit |
+| Head | ×1.5 damage, stun + concussion build-up (Stun tag), hard to hit |
 | Torso | ×2 crit from behind |
 | Hand | big grip loss → disarmed (fists) for a few seconds |
 | Arm | weakens damage for the battle, small grip loss |
-| Thigh / shin | slows (heals over time), stance damage |
-| Foot | slows more, heavy stance damage, hard to hit |
+| Thigh / shin | Slow build-up, stance damage |
+| Foot | more Slow build-up, heavy stance damage, hard to hit |
 
-- **Wounds:** each leg/foot hit slows the unit (thigh 3%, shin 4%, foot 6%; floor 40% speed). Each wound heals on its own over `60 s × 5 / (5 + Constitution)` (Con 5 = 30 s). `CONFIG.body.woundTime / woundRef`.
-- **Constitution:** Adventurer 5, Rat 2, Imp 3, Grunt 6, Ogre 8.
-- Slowed units show 1–3 down chevrons under them: ≤90%, ≤70%, ≤50% speed.
+- **Build-up effects** (`CONFIG.effects`): hidden meters (0–100) fill from hits and drain 10/s after 3 s without build-up. A full meter applies the effect and empties.
+  - **Slow:** leg/foot hits (thigh 20, shin 25, foot 35). Each stack: −15% Agility (multiplies; floor 40%), own 60 s timer. Move speed scales with Agility. Chevrons under the unit, one per stack (max 3).
+  - **Bleed:** attacks with the Bleed tag (Claws), +25 per damaging hit. Each stack deals 5 over 10 s; a new stack resets the timer; all stacks end when it runs out. Kills count for the last bleeder. Red droplet overhead.
+  - **Stun:** attacks with the Stun tag (every blunt weapon attack, incl. Rock/Slingshot) to head or torso: max(20, 4 × damage), torso half. Full: stunned 1 s. Head-filled also adds Concussed (60 s each, −2 Finesse and Intelligence per stack); at 3+ stacks the stun lasts 5 s.
+  - Shove and kick carry no tags. Cards show active effects (`Slow ×2 · Bleed ×1 6s · Conc ×1`).
+- **New stats:** Agility (10 for every template; drives move speed), Intelligence (Adventurer 5, Rat 1, Imp 3, Grunt 3, Ogre 1; for magic later). Constitution stays but has no effect yet.
 
 - **Stance** (max 40 + 4 × Str): no effect until it hits 0. Then it's broken: the unit is down (×2 damage taken) until stance refills completely. Hits on a downed unit do no stance damage, so recovery isn't interrupted.
 - **Endurance**: stance regen = 4 × Endurance per second (× Experience); starts 2 s after the last stance hit, immediately while down.

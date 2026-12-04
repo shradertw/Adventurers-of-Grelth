@@ -123,12 +123,17 @@
         // meters
         stance: def.maxStance,
         grip: def.maxGrip,
-        stun: 0,
+        // build-up meters (hidden) and active effects
+        build: { slow: 0, bleed: 0, stun: 0 },
+        buildAt: { slow: -99, bleed: -99, stun: -99 },
+        slowStacks: [],     // seconds left per Slow stack
+        bleed: { stacks: 0, left: 0, byId: 0, acc: 0 },
+        concussed: [],      // seconds left per Concussed stack
+        baseAgility: def.agility, baseFinesse: def.finesse, baseIntelligence: def.intelligence,
         down: 0,            // 1 while stance is broken (down until stance is full)
         stunned: 0,         // seconds left stunned
         disarmed: 0,        // seconds left disarmed
-        slowMult: 1,        // from leg/foot wounds; each heals over time
-        wounds: [],         // { amt, rate } slow per wound, healing at rate/s
+        slowMult: 1,        // move speed x (Agility / base Agility), from Slow stacks
         damageMult: 1,      // from arm hits, rest of battle
         lastStanceHit: -99,
         lastGripHit: -99,
@@ -236,12 +241,7 @@
 
     updateMeters(u, dt) {
       const m = this.config.meters, t = this.state.time;
-      // Wounds heal
-      if (u.wounds && u.wounds.length) {
-        for (const w of u.wounds) w.amt -= w.rate * dt;
-        u.wounds = u.wounds.filter((w) => w.amt > 1e-6);
-        u.slowMult = Math.min(1, 1 - u.wounds.reduce((a, w) => a + w.amt, 0));
-      }
+      this.updateEffects(u, dt);
       // knockback
       if (u.vx || u.vy) {
         u.x += u.vx * dt; u.y += u.vy * dt;
@@ -258,7 +258,6 @@
         u.stance = Math.min(u.maxStance, u.stance + regen);
       }
       if (u.stunned > 0) u.stunned = Math.max(0, u.stunned - dt);
-      u.stun = Math.max(0, u.stun - m.stunDecay * dt);
       if (u.disarmed > 0) {
         u.disarmed -= dt;
         if (u.disarmed <= 0) { u.disarmed = 0; u.grip = u.maxGrip * m.gripRecover; u.lastGripHit = t; this.emit('regrip', { unit: u }); }
@@ -724,25 +723,30 @@
         }
       }
       // Rest-of-battle injuries
-      if (z.slow) {
-        // Healing wound: the slow (capped at the floor) fades over woundTime x woundRef / (woundRef + Con).
-        const amt = Math.min(z.slow, target.slowMult - cfg.body.minSpeedMult);
-        if (amt > 0) {
-          const T = cfg.body.woundTime * cfg.body.woundRef / (cfg.body.woundRef + Math.max(0, +target.constitution || 0));
-          target.wounds.push({ amt, rate: z.slow / T });
-          target.slowMult = 1 - target.wounds.reduce((a, w) => a + w.amt, 0);
-        }
-      }
       if (z.weaken) target.damageMult = Math.max(cfg.body.minDamageMult, +(target.damageMult - z.weaken * offK).toFixed(3));
-      // Stun (head)
-      if (zone === 'head' && dmg > 0) {
-        target.stun += dmg * m.stunPerDamage * (atk.stun || 1);
-        if (target.stun >= m.stunThreshold) {
-          target.stunned = m.stunTime;
-          target.stun = 0;
-          this.stats.stuns += 1;
-          fx.push('stun');
+      // Build-up effects
+      const E = cfg.effects, tags = atk.tags || [];
+      if (z.slowBuild && this.addBuild(target, 'slow', z.slowBuild)) {
+        target.slowStacks.push(E.slow.duration);
+        this.refreshStats(target);
+        fx.push('slow');
+      }
+      if (tags.includes('bleed') && dmg > 0 && this.addBuild(target, 'bleed', E.bleed.buildup)) {
+        const b = target.bleed;
+        b.stacks += 1; b.left = E.bleed.duration; b.byId = u.id;
+        fx.push('bleed');
+      }
+      if (tags.includes('stun') && z.stunBuild && this.addBuild(target, 'stun', z.stunBuild * Math.max(E.stun.min, E.stun.perDamage * dmg))) {
+        let time = E.stun.stunTime;
+        if (z.concuss) {
+          target.concussed.push(E.stun.concussTime);
+          this.refreshStats(target);
+          fx.push('concussed');
+          if (target.concussed.length >= E.stun.concussStacks) time = E.stun.concussStun;
         }
+        target.stunned = Math.max(target.stunned, time);
+        this.stats.stuns += 1;
+        fx.push('stun');
       }
       // Shove: push away from attacker
       if (atk.kind === 'shove') {
@@ -758,12 +762,62 @@
       for (const e of fx) this.emit(e, { unit: target, by: u });
     }
 
-    applyDamage(attacker, target, dmg) {
+    // Add to a hidden build-up meter; true (and empty it) when it fills.
+    addBuild(u, k, amt) {
+      const E = this.config.effects;
+      u.build[k] += amt;
+      u.buildAt[k] = this.state.time;
+      if (u.build[k] < E.meterMax) return false;
+      u.build[k] = 0;
+      return true;
+    }
+
+    // Agility from Slow stacks; Finesse and Intelligence from Concussed stacks.
+    refreshStats(u) {
+      const E = this.config.effects;
+      u.slowMult = Math.max(E.slow.floor, (1 - E.slow.perStack) ** u.slowStacks.length);
+      u.agility = +(u.baseAgility * u.slowMult).toFixed(2);
+      const loss = E.stun.statLoss * u.concussed.length;
+      u.finesse = Math.max(0, u.baseFinesse - loss);
+      u.intelligence = Math.max(0, u.baseIntelligence - loss);
+    }
+
+    // Meters drain; stack timers run; bleed ticks.
+    updateEffects(u, dt) {
+      const E = this.config.effects, t = this.state.time;
+      for (const k in u.build) {
+        if (u.build[k] > 0 && t - u.buildAt[k] > E.decayDelay) u.build[k] = Math.max(0, u.build[k] - E.decayRate * dt);
+      }
+      let changed = false;
+      for (const list of [u.slowStacks, u.concussed]) {
+        if (!list.length) continue;
+        for (let i = 0; i < list.length; i++) list[i] -= dt;
+        const n = list.length;
+        for (let i = n - 1; i >= 0; i--) if (list[i] <= 0) list.splice(i, 1);
+        if (list.length !== n) changed = true;
+      }
+      if (changed) this.refreshStats(u);
+      const b = u.bleed;
+      if (b.stacks > 0) {
+        b.acc += (b.stacks * E.bleed.damage / E.bleed.duration) * dt;
+        b.left -= dt;
+        if (b.acc >= 1) {
+          const n = Math.floor(b.acc);
+          b.acc -= n;
+          const by = this.unitById(b.byId);
+          this.emit('bleedTick', { unit: u, damage: n, by });
+          this.applyDamage(by || null, u, n, '#d33');
+        }
+        if (b.left <= 0) { b.stacks = 0; b.acc = 0; }
+      }
+    }
+
+    applyDamage(attacker, target, dmg, color = '#fff') {
       if (!target.alive) return;
       const dealt = Math.min(dmg, target.hp);
       target.hp -= dealt;
       target.hitFlash = this.config.fx.hitFlashTime;
-      this.addText(target, String(dmg), '#fff');
+      this.addText(target, String(dmg), color);
 
       if (attacker) {
         attacker.damageDealt += dealt;
