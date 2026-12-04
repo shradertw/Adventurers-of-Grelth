@@ -125,6 +125,7 @@
         maxStamina: m.staminaMax,
         stamina: m.staminaMax,
         lastSpend: -99,     // time stamina was last spent
+        shieldUp: 0,        // seconds left on a raised shield
         grip: def.maxGrip,
         // build-up meters (hidden) and active effects
         build: { slow: 0, bleed: 0, stun: 0 },
@@ -250,6 +251,7 @@
     updateMeters(u, dt) {
       const m = this.config.meters, t = this.state.time;
       this.updateEffects(u, dt);
+      if (u.shieldUp > 0) u.shieldUp = Math.max(0, u.shieldUp - dt);
       // Stamina regen, after a short pause following the last spend.
       if (u.stamina < u.maxStamina && t - u.lastSpend >= m.staminaDelay) u.stamina = Math.min(u.maxStamina, u.stamina + m.staminaRegen * dt);
       // knockback
@@ -376,6 +378,7 @@
         u.stuckTime = 0;
       }
 
+      this.maybeRaiseShield(u, foes);
       if (u.cooldownLeft > 0) return;
       // Range check after this step's movement.
       const gapNow = gapTo(target);
@@ -388,6 +391,24 @@
     }
 
     standing(u) { return u.alive && !(u.down > 0) && !(u.stunned > 0); }
+
+    // Raise Shield: when a foe targeting this unit is about to attack it (in range,
+    // ready within shieldTell s), spend stamina for +raiseDr flat DR for raiseTime s or one hit.
+    maybeRaiseShield(u, foes) {
+      const cfg = this.config, C = Combat(), sh = C.shieldOf(u);
+      if (!sh || u.shieldUp > 0 || !this.standing(u) || u.stamina < cfg.meters.shieldStamina) return;
+      for (const f of foes) {
+        if (f.targetId !== u.id || !this.standing(f) || f.cooldownLeft > cfg.ai.shieldTell) continue;
+        const gap = Math.max(0, dist(u, f) - u.radius - f.radius);
+        const atks = (f.disarmed ? f.fistAttacks : f.attacks) || [];
+        if (!atks.some((a) => gap >= a.min && gap <= a.max)) continue;
+        u.shieldUp = sh.raiseTime;
+        u.stamina = Math.max(0, u.stamina - cfg.meters.shieldStamina);
+        u.lastSpend = this.state.time;
+        this.emit('raiseShield', { unit: u });
+        return;
+      }
+    }
 
     // Chest claims: a claim lasts while its unit can act and still walks to that chest.
     validateClaims() {
@@ -733,6 +754,7 @@
     applyHit(u, target, atk, zone, side, loc, raw, crit, splash = false, pellet = false) {
       const cfg = this.config, C = Combat(), m = cfg.meters, z = cfg.body.zones[zone], t = this.state.time;
       let dmg = C.reduce(raw, target, zone, atk.dtype, cfg);
+      if (target.shieldUp > 0) { target.shieldUp = 0; this.emit('block', { unit: target, by: u }); } // a raised shield takes one hit
       if (target.down && dmg > 0) dmg = Math.round(dmg * cfg.combat.downedDamage);
       const offK = side && side !== cfg.body.weaponSide ? cfg.body.offHand : 1;
       const fx = [];

@@ -47,6 +47,21 @@ Live on GitHub Pages from `main`.
 - If the room fits on screen at the current zoom, the camera centers on it; otherwise it glides to the center of the standing heroes (all heroes if none are standing).
 - Zoom with the mouse wheel or a pinch (0.5×–4×); the **1×** button resets. Zoom is saved.
 
+## Human units
+| Template | Cost | HP | Str/Dex/Fin | Dodge | Move | Melee | Ranged | Armor |
+|---|---|---|---|---|---|---|---|---|
+| Adventurer | 3 | 100 | 5/6/6 | 8 | 18 | Short Sword | Bow | Leather |
+| Bandit | 10 | 100 | 5/7/6 | 9 | 19 | Hand Axe | Flintlock | Cloth + leather |
+| Warrior | 18 | 120 | 8/5/4 | 5 | 15 | Battle Axe | Javelin | Full plate |
+| Guard | 15 | 110 | 6/6/6 | 6 | 16 | Short Sword + Round Shield | Crossbow | Mail + leather |
+| Thief | 8 | 85 | 3/8/8 | 12 | 22 | Dagger | Bow | Cloth |
+| Blaster | 12 | 95 | 4/5/5 | 7 | 17 | Fists | Blunderbuss | Leather + cloth |
+| Sentry | 14 | 110 | 6/6/7 | 6 | 16 | Spear | Crossbow | Full mail |
+
+- All are in the default enemy pool. With the default 10 Power allowance, only those costing 10 or less roll.
+- **Shields** go in the Off-hand armor slot. Passive flat DR on torso and arms. **Raise Shield**: when a foe targeting the unit is about to attack it (within `ai.shieldTell` s), spend 10 Stamina for +100 flat DR on every zone for 1 s or until the next hit lands (`raiseDr`, `raiseTime` on the shield).
+- Armor sets: Cloth (hood, shirt, sleeves, wraps, pants, shoes), Mail (coif, hauberk, sleeves, gloves, chausses, boots), Plate (helm, cuirass, vambraces, gauntlets, greaves, sabatons). Heavier sets have more DR and more hindrance (less dodge).
+
 ## Combat
 - **Inspect:** tap a unit for a mini card (bottom on phones, top-right on screens 760 px and wider): name, status, HP / Stamina / Stance bars, weapons with damage. Its range circles show even with Ranges off. Tap empty floor or × to close. Off in Edit Mode.
 - **Range circles** (Settings → View → Ranges, on by default): a thin line at the unit's current melee max range and a shaded band from ranged min to max, both measured from the body's edge (radius + range).

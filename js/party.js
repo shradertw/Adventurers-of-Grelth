@@ -17,8 +17,8 @@
   // Fields from before weapons/armor; stripped from old saves.
   // team: templates no longer have a side; the party a unit is in decides it.
   const OBSOLETE = ['damageMin', 'damageMax', 'missChance', 'attackRange', 'attackCooldown', 'aoeRadius', 'team'];
-  const SLOTS = ['head', 'torso', 'arms', 'hands', 'legs', 'feet'];
-  const emptyArmor = () => ({ head: '', torso: '', arms: '', hands: '', legs: '', feet: '' });
+  const SLOTS = ['head', 'torso', 'arms', 'hands', 'legs', 'feet', 'offhand'];
+  const emptyArmor = () => ({ head: '', torso: '', arms: '', hands: '', legs: '', feet: '', offhand: '' });
   const TENDENCY_KEYS = ['head', 'torso', 'arms', 'hands', 'legs', 'feet', 'slash', 'thrust', 'strike', 'bite', 'shove', 'kick', 'shoot', 'throw'];
   const neutralTendencies = () => Object.fromEntries(TENDENCY_KEYS.map((k) => [k, 1]));
 

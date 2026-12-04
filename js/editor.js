@@ -6,7 +6,7 @@
     name: 'Name', color: 'Color', shape: 'Shape', sprite: 'Sprite', team: 'Team', cost: 'Cost',
     maxHp: 'HP', strength: 'Str', dexterity: 'Dex', finesse: 'Fin', agility: 'Agi', intelligence: 'Int', constitution: 'Con', endurance: 'End', dodge: 'Dodge', moveSpeed: 'Speed', radius: 'Size',
     experience: 'Exp', family: 'Family', focus: 'Focus', focusMod: 'Mod',
-    weapon: 'Melee', ranged: 'Ranged', head: 'Head', torso: 'Torso', arms: 'Arms', hands: 'Hands', legs: 'Legs', feet: 'Feet',
+    weapon: 'Melee', ranged: 'Ranged', head: 'Head', torso: 'Torso', arms: 'Arms', hands: 'Hands', legs: 'Legs', feet: 'Feet', offhand: 'Off-hand',
   };
   const pct = (v) => Math.round(v * 100) + '%';
 

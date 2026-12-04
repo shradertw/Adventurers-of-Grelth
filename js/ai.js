@@ -35,7 +35,7 @@
       if (zone === 'torso' && behind) raw *= z.critBehind;
       // Armor applies per projectile (blunderbuss pellets each lose flat DR).
       const per = atk.kind === 'ranged' ? atk.pellets : 1;
-      let dmg = raw > 0 ? Math.max(cfg.combat.minDamage, (raw / per - target.zoneArmor[zone].drFlat) * (1 - target.zoneArmor[zone][atk.dtype])) * per : 0;
+      let dmg = raw > 0 ? Math.max(cfg.combat.minDamage, (raw / per - target.zoneArmor[zone].drFlat - C.raisedDr(target)) * (1 - target.zoneArmor[zone][atk.dtype])) * per : 0;
       if (target.down) dmg *= cfg.combat.downedDamage;
 
       const offK = side && side !== cfg.body.weaponSide ? cfg.body.offHand : 1;

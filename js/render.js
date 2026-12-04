@@ -267,6 +267,14 @@
         ctx.closePath();
         ctx.fill();
       }
+      // Raised shield: thick arc on the facing side.
+      if (u.shieldUp > 0) {
+        ctx.strokeStyle = '#c99a5b'; ctx.lineWidth = 1.1; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(x, y, r + 1.2, u.facing - 0.9, u.facing + 0.9); ctx.stroke();
+        ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 0.25;
+        ctx.beginPath(); ctx.arc(x, y, r + 1.75, u.facing - 0.9, u.facing + 0.9); ctx.stroke();
+        ctx.lineCap = 'butt';
+      }
       // Slowed: down chevrons under the unit, one per Slow stack (max 3 shown).
       const nCh = Math.min(3, (u.slowStacks || []).length);
       if (nCh) {

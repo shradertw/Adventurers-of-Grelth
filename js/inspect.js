@@ -81,6 +81,8 @@
       const lines = [];
       if (u.disarmed > 0) lines.push(`Fists (disarmed)`);
       else lines.push(`${u.weaponData.name} ${u.damageMin}–${u.damageMax}`);
+      const sh = G.Combat.shieldOf(u);
+      if (sh) lines.push(`${sh.name}${u.shieldUp > 0 ? ' · raised' : ''}`);
       const r = u.rangedData;
       if (r) {
         const lo = Math.round(r.damageBase + u.strength * (r.strScale || 0) + r.diceCount);
