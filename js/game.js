@@ -230,7 +230,6 @@
       for (const u of this.units) if (u.alive) this.think(u, dt);
       this.updateProjectiles(dt);
       this.updateFloor(dt);
-      this.separate();
       this.checkEnd();
     }
 
@@ -306,12 +305,14 @@
       const shooting = !!rAtk && gap >= rAtk.min && this.rangedBetter(u, target, rAtk, primary);
       const band = shooting ? rAtk : primary;
       u.wantsSpace = !shooting && primary.min > 0 && gap < primary.min;
-      if (gap > band.max) {
-        u.action = 'moving';
-        const stepLen = Math.min(speed, gap - (shooting ? band.max * ai.rangedHold : band.max) + 0.01);
-        const [sx, sy] = this.steer(u, target, dx, dy, stepLen);
-        u.x += sx * stepLen;
-        u.y += sy * stepLen;
+      // Close to the stop distance: the farther of stopFraction x max range and max range
+      // minus stopMargin (1 ft). Attacks start as soon as the foe is within max range.
+      const stopGap = Math.max(band.max * ai.stopFraction, band.max - ai.stopMargin);
+      if (gap > stopGap) {
+        u.action = gap > band.max ? 'moving' : (shooting ? 'shooting' : 'attacking');
+        const stepLen = Math.min(speed, gap - stopGap + 0.01);
+        u.x += dx * stepLen;
+        u.y += dy * stepLen;
         this.clampToRoom(u);
         // Not getting closer? Try another foe for a while.
         if (gap > u.lastGap - speed * ai.stuckProgress) u.stuckTime = (u.stuckTime || 0) + dt;
@@ -330,15 +331,6 @@
       } else if (shooting) {
         u.action = 'shooting';
         u.stuckTime = 0;
-      } else if (gap > primary.min + (primary.max - primary.min) * ai.pressTo) {
-        // In range but press closer toward the preferred spot in the band.
-        u.action = 'attacking';
-        u.stuckTime = 0;
-        const wantGap = primary.min + (primary.max - primary.min) * ai.pressTo;
-        const stepLen = Math.min(speed * ai.pressSpeed, gap - wantGap);
-        u.x += dx * stepLen;
-        u.y += dy * stepLen;
-        this.clampToRoom(u);
       } else {
         u.action = 'attacking';
         u.stuckTime = 0;
@@ -448,9 +440,8 @@
       const d = Math.hypot(x - u.x, y - u.y) || 0.001;
       const dx = (x - u.x) / d, dy = (y - u.y) / d;
       const stepLen = Math.min(u.moveSpeed * u.slowMult * dt, Math.max(0, gap) + 0.05);
-      const [sx, sy] = this.steer(u, null, dx, dy, stepLen);
-      u.x += sx * stepLen;
-      u.y += sy * stepLen;
+      u.x += dx * stepLen;
+      u.y += dy * stepLen;
       this.clampToRoom(u);
     }
 
@@ -547,48 +538,6 @@
       const dx = Math.max(0, Math.abs(u.x - c.x) - c.w / 2);
       const dy = Math.max(0, Math.abs(u.y - c.y) - c.h / 2);
       return Math.hypot(dx, dy);
-    }
-
-    // Push a unit out of a chest's box.
-    pushOutOfBox(u, c) {
-      const hw = c.w / 2, hh = c.h / 2;
-      const px = Math.min(c.x + hw, Math.max(c.x - hw, u.x));
-      const py = Math.min(c.y + hh, Math.max(c.y - hh, u.y));
-      let dx = u.x - px, dy = u.y - py;
-      const d = Math.hypot(dx, dy);
-      if (d >= u.radius) return;
-      if (d > 1e-6) {
-        u.x = px + (dx / d) * u.radius;
-        u.y = py + (dy / d) * u.radius;
-      } else {
-        // Center inside the box: leave by the shallowest side.
-        const ox = hw - Math.abs(u.x - c.x), oy = hh - Math.abs(u.y - c.y);
-        if (ox < oy) u.x = c.x + Math.sign(u.x - c.x || 1) * (hw + u.radius);
-        else u.y = c.y + Math.sign(u.y - c.y || 1) * (hh + u.radius);
-      }
-      this.clampToRoom(u);
-    }
-
-    // Direction toward the target, bent sideways around units in the way.
-    steer(u, target, dx, dy, stepLen) {
-      const px = -dy, py = dx;
-      let side = 0;
-      for (const o of this.units) {
-        if (o === u || o === target || (!o.alive && o.team === 'enemy')) continue;
-        if (this.state.looting && o.team === u.team) continue;
-        const rx = o.x - u.x, ry = o.y - u.y;
-        const along = rx * dx + ry * dy;
-        if (along <= 0 || along > u.radius + o.radius + stepLen + 3) continue;
-        const lat = rx * px + ry * py;
-        const clear = u.radius + o.radius + 0.5;
-        if (Math.abs(lat) >= clear) continue;
-        side += -(Math.sign(lat) || (u.id % 2 ? 1 : -1)) * (1 - Math.abs(lat) / clear);
-      }
-      if (!side) return [dx, dy];
-      const k = Math.max(-1.5, Math.min(1.5, side * 1.5));
-      let sx = dx + px * k, sy = dy + py * k;
-      const n = Math.hypot(sx, sy) || 1;
-      return [sx / n, sy / n];
     }
 
     perform(u, target, c) {
@@ -854,26 +803,6 @@
     }
 
     // Push overlapping living units apart.
-    separate() {
-      const alive = this.living();
-      for (let i = 0; i < alive.length; i++) {
-        for (let j = i + 1; j < alive.length; j++) {
-          const a = alive[i], b = alive[j];
-          if (this.state.looting && a.team === b.team) continue; // no fight left: allies pass through
-          const d = dist(a, b) || 0.001;
-          const min = a.radius + b.radius;
-          if (d < min) {
-            const push = (min - d) / 2;
-            const nx = (b.x - a.x) / d, ny = (b.y - a.y) / d;
-            a.x -= nx * push; a.y -= ny * push;
-            b.x += nx * push; b.y += ny * push;
-            this.clampToRoom(a); this.clampToRoom(b);
-          }
-        }
-      }
-      for (const u of alive) for (const c of this.chests) this.pushOutOfBox(u, c);
-    }
-
     clampToRoom(u) {
       const r = this.config.room, lo = r.wallThickness + u.radius, hi = r.size - lo;
       u.x = Math.min(hi, Math.max(lo, u.x));

@@ -262,9 +262,8 @@
       tendencyVariation: 0.25,
       value: { damage: 1, grip: 0.25, stance: 0.35, stun: 0.4, slow: 40, weaken: 40, space: 12 },
       backoffSpeed: 0.75,      // x move speed when stepping back to preferred range
-      pressTo: 0.6,           // preferred spot in the primary attack's range band (0 = min, 1 = max)
-      pressSpeed: 0.5,        // x move speed when pressing in while in range
-      rangedHold: 0.9,        // ranged units close to this x their max range, then hold and shoot
+      stopFraction: 0.9,      // units stop closing at the farther of stopFraction x max range...
+      stopMargin: 2,          // ...and max range - stopMargin (world units; 2 = 1 ft)
       rangedPreference: 1.0,  // hold and shoot if ranged DPS >= melee DPS x this; else advance to melee
       stuckTime: 1.0,         // seconds without getting closer before trying another foe
       stuckProgress: 0.25,    // fraction of a step that counts as progress
