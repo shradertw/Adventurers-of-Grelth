@@ -22,6 +22,8 @@
       this.bindSettings();
       this.bindActions();
       this.setTab(app.settings.lastTab || 'player-party', 0);
+      const ver = document.querySelector('[data-version]');
+      if (ver) ver.textContent = 'v' + (G.VERSION || '?');
       if (app.settings.menuOpen) this.setMenu(true);
     }
 

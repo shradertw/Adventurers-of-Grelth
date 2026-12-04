@@ -1,6 +1,8 @@
 # Adventurers-of-Grelth
 An autobattler idle game inpired by Clickpocalypse 2.
 
+
+**Version:** shown at the bottom of Settings. Set in `js/version.js` (semantic, bumped every PR) and as `?v=` on the script/stylesheet tags in `index.html` so browsers fetch fresh files.
 ## Run
 Open `index.html` in a browser. No build step or dependencies.
 Live on GitHub Pages from `main`.
