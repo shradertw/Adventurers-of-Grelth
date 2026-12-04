@@ -55,10 +55,18 @@
     },
 
     // The ranged attack: one per weapon; range is the gap (edge to edge) to the target.
+    // Effect tags an attack carries: its own tags, plus 'stun' for blunt weapon attacks.
+    tagsFor(tags, dtype, item) {
+      const out = new Set([...(tags || []), ...((item && item.tags) || [])]);
+      if (dtype === 'blunt') out.add('stun');
+      return [...out];
+    },
+
     rangedAttack(r) {
       return {
+        tags: Combat.tagsFor(null, r.dtype, r),
         name: r.verb === 'shoot' ? 'shoot' : 'throw', kind: 'ranged', dtype: r.dtype, power: 1, av: 0,
-        stance: r.stance, stun: 1, min: r.rangeMin, max: r.rangeMax, cooldown: r.attackTime, zones: ZONES,
+        stance: r.stance, min: r.rangeMin, max: r.rangeMax, cooldown: r.attackTime, zones: ZONES,
         wtype: r.type, speed: r.projectileSpeed, pellets: Math.max(1, Math.round(r.pellets)), spread: r.spread,
         projectile: r.projectile, strScale: r.strScale, weapon: r,
       };
@@ -120,7 +128,7 @@
       const arch = cfg.archetypes[w.type] || cfg.archetypes.unarmed;
       const base = Combat.baseCooldown(def, w, cfg);
       const list = Object.entries(arch).map(([name, a]) => ({
-        name, kind: 'weapon', dtype: a.dtype, power: a.power, av: a.av, stance: a.stance, stun: a.stun,
+        name, kind: 'weapon', dtype: a.dtype, power: a.power, av: a.av, stance: a.stance, tags: Combat.tagsFor(a.tags, a.dtype, w),
         min: +(a.range[0] * wRange).toFixed(2), max: +(a.range[1] * wRange).toFixed(2),
         cooldown: +Math.max(cfg.combat.minCooldown, base * a.speed).toFixed(3),
         zones: ZONES,
@@ -129,7 +137,7 @@
       for (const name of ['shove', 'kick']) {
         const a = b[name];
         list.push({
-          name, kind: name, dtype: a.dtype, power: 0, av: a.av, stance: a.stance, stun: 1,
+          name, kind: name, dtype: a.dtype, power: 0, av: a.av, stance: a.stance, tags: [], // body attacks: no effects
           min: +(a.range[0] * bReach).toFixed(2), max: +(a.range[1] * bReach).toFixed(2),
           cooldown: +Math.max(cfg.combat.minCooldown, bodyCd * a.speed).toFixed(3),
           zones: a.zones,

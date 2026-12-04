@@ -41,7 +41,9 @@
       const offK = side && side !== cfg.body.weaponSide ? cfg.body.offHand : 1;
       const stanceDmg = AI.stanceDamage(u, atk, zone, raw, cfg, target);
       const gripLoss = AI.gripLoss(raw, zone, offK, cfg);
-      const stun = zone === 'head' ? dmg * m.stunPerDamage * (atk.stun || 1) : 0;
+      const E = cfg.effects, tags = atk.tags || [];
+      // Build-up toward effects, valued as a fraction of the effect.
+      const stun = tags.includes('stun') && z.stunBuild ? z.stunBuild * Math.max(E.stun.min, E.stun.perDamage * dmg) : 0;
 
       let value = V.damage * dmg;
       if (!target.disarmed && gripLoss) {
@@ -53,7 +55,8 @@
         if (stanceDmg >= target.stance) value += V.stance * target.maxStance * 0.5; // break stance
       }
       if (stun) value += V.stun * stun;
-      if (z.slow) value += V.slow * z.slow * (target.slowMult > cfg.body.minSpeedMult ? 1 : 0);
+      if (z.slowBuild && target.slowMult > E.slow.floor) value += V.slow * (z.slowBuild / E.meterMax) * E.slow.perStack;
+      if (tags.includes('bleed') && dmg > 0) value += V.bleed * (E.bleed.buildup / E.meterMax) * E.bleed.damage;
       if (z.weaken) value += V.weaken * z.weaken * offK * (target.damageMult > cfg.body.minDamageMult ? 1 : 0);
       return { p, value, dmg, behind };
     },

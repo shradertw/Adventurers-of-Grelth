@@ -22,7 +22,7 @@
     unitTemplates: {
       adventurer: {
         name: 'Adventurer', team: 'friendly', cost: 3,
-        maxHp: 100, strength: 5, dexterity: 6, finesse: 6, dodge: 8, endurance: 5, constitution: 5, moveSpeed: 18, radius: 4,
+        maxHp: 100, strength: 5, dexterity: 6, finesse: 6, dodge: 8, agility: 10, intelligence: 5, endurance: 5, constitution: 5, moveSpeed: 18, radius: 4,
         shape: 'circle', color: '#4fa3ff', sprite: '',
         weapon: 'short-sword', ranged: 'bow',
         armor: { head: 'leather-cap', torso: 'leather-torso', arms: '', hands: 'leather-gloves', legs: 'leather-pants', feet: 'leather-boots' },
@@ -33,7 +33,7 @@
       },
       rat: {
         name: 'Rat', team: 'enemy', cost: 1,
-        maxHp: 10, strength: 0, dexterity: 4, finesse: 2, endurance: 2, constitution: 2, dodge: 3, moveSpeed: 22, radius: 2,
+        maxHp: 10, strength: 0, dexterity: 4, finesse: 2, endurance: 2, agility: 10, intelligence: 1, constitution: 2, dodge: 3, moveSpeed: 22, radius: 2,
         shape: 'circle', color: '#8a6a4a', sprite: '',
         weapon: 'teeth',
         armor: { head: '', torso: '', arms: '', hands: '', legs: '', feet: '' },
@@ -44,7 +44,7 @@
       },
       imp: {
         name: 'Imp', team: 'enemy', cost: 5,
-        maxHp: 18, strength: 1, dexterity: 7, finesse: 5, dodge: 10, endurance: 3, constitution: 3, moveSpeed: 26, radius: 2.5,
+        maxHp: 18, strength: 1, dexterity: 7, finesse: 5, dodge: 10, agility: 10, intelligence: 3, endurance: 3, constitution: 3, moveSpeed: 26, radius: 2.5,
         shape: 'square', color: '#c86be0', sprite: '',
         weapon: 'claws', ranged: 'rock',
         armor: { head: '', torso: '', arms: '', hands: '', legs: '', feet: '' },
@@ -55,7 +55,7 @@
       },
       grunt: {
         name: 'Grunt', team: 'enemy', cost: 10,
-        maxHp: 115, strength: 7, dexterity: 6, finesse: 4, dodge: 7, endurance: 6, constitution: 6, moveSpeed: 14, radius: 4,
+        maxHp: 115, strength: 7, dexterity: 6, finesse: 4, dodge: 7, agility: 10, intelligence: 3, endurance: 6, constitution: 6, moveSpeed: 14, radius: 4,
         shape: 'square', color: '#e05555', sprite: '',
         weapon: 'hand-axe', ranged: 'javelin',
         armor: { head: '', torso: 'leather-torso', arms: '', hands: '', legs: 'leather-pants', feet: 'leather-boots' },
@@ -66,7 +66,7 @@
       },
       ogre: {
         name: 'Ogre', team: 'enemy', cost: 20,
-        maxHp: 150, strength: 13, dexterity: 2, finesse: 1, dodge: 2, endurance: 8, constitution: 8, moveSpeed: 8, radius: 6,
+        maxHp: 150, strength: 13, dexterity: 2, finesse: 1, dodge: 2, agility: 10, intelligence: 1, endurance: 8, constitution: 8, moveSpeed: 8, radius: 6,
         shape: 'square', color: '#7a9a3a', sprite: '',
         weapon: 'log',
         armor: { head: '', torso: 'cloth-shirt', arms: '', hands: '', legs: 'cloth-pants', feet: '' },
@@ -116,65 +116,63 @@
     // (off-hand side gets body.offHand of grip/weaken).
     body: {
       zones: {
-        head: { group: 'head', paired: false, hitDifficulty: 2.0, damage: 1.5, stance: 1.0, stun: 1.0 },
-        torso: { group: 'torso', paired: false, hitDifficulty: 0.8, damage: 1.0, stance: 1.0, critBehind: 2.0 },
+        head: { group: 'head', paired: false, hitDifficulty: 2.0, damage: 1.5, stance: 1.0, stunBuild: 1, concuss: true },
+        torso: { group: 'torso', paired: false, hitDifficulty: 0.8, damage: 1.0, stance: 1.0, critBehind: 2.0, stunBuild: 0.5 },
         upperArm: { group: 'arms', paired: true, hitDifficulty: 1.3, damage: 0.6, stance: 0.5, grip: 4, weaken: 0.04 },
         forearm: { group: 'arms', paired: true, hitDifficulty: 1.3, damage: 0.6, stance: 0.5, grip: 8, weaken: 0.05 },
         hand: { group: 'hands', paired: true, hitDifficulty: 2.0, damage: 0.4, stance: 0.3, grip: 30 },
-        thigh: { group: 'legs', paired: true, hitDifficulty: 1.0, damage: 0.7, stance: 1.4, slow: 0.03 },
-        shin: { group: 'legs', paired: true, hitDifficulty: 1.0, damage: 0.7, stance: 1.6, slow: 0.04 },
-        foot: { group: 'feet', paired: true, hitDifficulty: 1.5, damage: 0.5, stance: 2.5, slow: 0.06 },
+        thigh: { group: 'legs', paired: true, hitDifficulty: 1.0, damage: 0.7, stance: 1.4, slowBuild: 20 },
+        shin: { group: 'legs', paired: true, hitDifficulty: 1.0, damage: 0.7, stance: 1.6, slowBuild: 25 },
+        foot: { group: 'feet', paired: true, hitDifficulty: 1.5, damage: 0.5, stance: 2.5, slowBuild: 35 },
       },
       weaponSide: 'right',
       offHand: 0.4,
       behindAngle: 120,     // degrees from the defender's facing that count as "behind"
-      minSpeedMult: 0.4,    // floor for leg/foot slows
-      woundTime: 60,        // seconds for one leg/foot slow to heal at 0 Constitution...
-      woundRef: 5,          // ...scaled by woundRef / (woundRef + constitution): Con 5 = 30 s
       minDamageMult: 0.5,   // floor for arm weakening
     },
 
     // Attacks per weapon archetype. power: x weapon damage. av: + attack.
     // range: [min, max] x weapon range. speed: x attack cooldown. stance: x stance damage.
-    // stun: x stun on head hits. dtype: sharp | pierce | blunt.
+    // tags: effect build-ups the attack carries (e.g. 'bleed'); blunt weapon attacks
+    // also carry 'stun'. dtype: sharp | pierce | blunt.
     // An archetype with ranged: true makes its wielder "Ranged" for focus modifiers (none yet).
     archetypes: {
       sword: {
-        slash: { dtype: 'sharp', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 0.6, stun: 1 },
-        thrust: { dtype: 'pierce', power: 0.9, av: 1, range: [0.3, 1.1], speed: 0.9, stance: 0.7, stun: 1 },
-        strike: { dtype: 'blunt', power: 0.35, av: 1, range: [0, 0.5], speed: 0.8, stance: 1.2, stun: 2.5 },
+        slash: { dtype: 'sharp', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 0.6 },
+        thrust: { dtype: 'pierce', power: 0.9, av: 1, range: [0.3, 1.1], speed: 0.9, stance: 0.7 },
+        strike: { dtype: 'blunt', power: 0.35, av: 1, range: [0, 0.5], speed: 0.8, stance: 1.2 },
       },
       spear: {
-        thrust: { dtype: 'pierce', power: 1.0, av: 1, range: [0.55, 1.0], speed: 1.0, stance: 0.8, stun: 1 },
-        strike: { dtype: 'blunt', power: 0.5, av: 0, range: [0, 0.55], speed: 0.9, stance: 1.2, stun: 2 },
+        thrust: { dtype: 'pierce', power: 1.0, av: 1, range: [0.55, 1.0], speed: 1.0, stance: 0.8 },
+        strike: { dtype: 'blunt', power: 0.5, av: 0, range: [0, 0.55], speed: 0.9, stance: 1.2 },
       },
       axe: {
-        slash: { dtype: 'sharp', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 0.7, stun: 1 },
-        strike: { dtype: 'blunt', power: 0.4, av: 0, range: [0, 0.5], speed: 0.9, stance: 1.2, stun: 2 },
+        slash: { dtype: 'sharp', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 0.7 },
+        strike: { dtype: 'blunt', power: 0.4, av: 0, range: [0, 0.5], speed: 0.9, stance: 1.2 },
       },
       club: {
-        strike: { dtype: 'blunt', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 1.3, stun: 2 },
-        thrust: { dtype: 'blunt', power: 0.5, av: 0, range: [0.3, 1], speed: 0.9, stance: 1.0, stun: 1 },
+        strike: { dtype: 'blunt', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 1.3 },
+        thrust: { dtype: 'blunt', power: 0.5, av: 0, range: [0.3, 1], speed: 0.9, stance: 1.0 },
       },
       mace: {
-        strike: { dtype: 'blunt', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 1.2, stun: 2.5 },
+        strike: { dtype: 'blunt', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 1.2 },
       },
       dagger: {
-        thrust: { dtype: 'pierce', power: 1.0, av: 1, range: [0, 1], speed: 0.9, stance: 0.5, stun: 1 },
-        slash: { dtype: 'sharp', power: 0.7, av: 0, range: [0, 1], speed: 0.9, stance: 0.4, stun: 1 },
+        thrust: { dtype: 'pierce', power: 1.0, av: 1, range: [0, 1], speed: 0.9, stance: 0.5 },
+        slash: { dtype: 'sharp', power: 0.7, av: 0, range: [0, 1], speed: 0.9, stance: 0.4 },
       },
       staff: {
-        strike: { dtype: 'blunt', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 1.3, stun: 2 },
-        thrust: { dtype: 'blunt', power: 0.6, av: 1, range: [0.3, 1], speed: 0.9, stance: 1.1, stun: 1 },
+        strike: { dtype: 'blunt', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 1.3 },
+        thrust: { dtype: 'blunt', power: 0.6, av: 1, range: [0.3, 1], speed: 0.9, stance: 1.1 },
       },
       bite: {
-        bite: { dtype: 'pierce', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 0.4, stun: 1 },
+        bite: { dtype: 'pierce', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 0.4 },
       },
       claws: {
-        slash: { dtype: 'sharp', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 0.5, stun: 1 },
+        slash: { tags: ['bleed'], dtype: 'sharp', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 0.5 },
       },
       unarmed: {
-        strike: { dtype: 'blunt', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 1.0, stun: 1.5 },
+        strike: { dtype: 'blunt', power: 1.0, av: 0, range: [0, 1], speed: 1.0, stance: 1.0 },
       },
     },
 
@@ -222,8 +220,22 @@
       gripBase: 100, gripStr: 10,     // max grip = gripBase + str * gripStr
       gripRegenDelay: 2, gripRegen: 6, disarmAt: 20, disarmTime: 3,
       gripRecover: 0.6,               // fraction of max grip after re-gripping
-      stunPerDamage: 1.5, stunThreshold: 30, stunDecay: 10, stunTime: 1.2,
       pushDecay: 6,                   // knockback velocity decay per second
+    },
+
+    // Build-up effects. Hidden meters (0-meterMax) fill from hits and drain after
+    // decayDelay seconds without build-up; a full meter applies the effect and empties.
+    effects: {
+      meterMax: 100, decayDelay: 3, decayRate: 10,
+      // Slow: leg/foot hits (zone slowBuild). Each stack: -perStack Agility (multiplies), own timer.
+      slow: { perStack: 0.15, duration: 60, floor: 0.4 },
+      // Bleed: 'bleed' tag, +buildup per hit. Each stack adds damage over duration;
+      // a new stack resets the timer; at expiry all stacks end.
+      bleed: { buildup: 25, damage: 5, duration: 10 },
+      // Stun: 'stun' tag on head/torso hits (zone stunBuild x max(min, perDamage x damage)).
+      // Full: stunned stunTime. Head-filled: also +1 Concussed (-statLoss Int and Finesse,
+      // concussTime each); at concussStacks or more, stunned concussStun instead.
+      stun: { perDamage: 4, min: 20, stunTime: 1, concussTime: 60, statLoss: 2, concussStacks: 3, concussStun: 5 },
     },
 
     // Experience. Base Experience E multiplies attack, defense, damage and stance
@@ -262,7 +274,7 @@
     ai: {
       temperature: 0.35,      // higher = more random choices
       tendencyVariation: 0.25,
-      value: { damage: 1, grip: 0.25, stance: 0.35, stun: 0.4, slow: 40, weaken: 40, space: 12 },
+      value: { damage: 1, grip: 0.25, stance: 0.35, stun: 0.15, slow: 40, bleed: 1, weaken: 40, space: 12 },
       backoffSpeed: 0.75,      // x move speed when stepping back to preferred range
       stopFraction: 0.9,      // units stop closing at the farther of stopFraction x max range...
       stopMargin: 2,          // ...and max range - stopMargin (world units; 2 = 1 ft)
