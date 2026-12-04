@@ -318,29 +318,37 @@
       const rAtk = u.disarmed ? null : attacks.find((a) => a.kind === 'ranged');
       // Hold at range only if shooting out-damages the main melee attack; otherwise
       // advance (still firing whenever the ranged attack is ready and in reach).
-      const wantRanged = !!rAtk && this.rangedBetter(u, target, rAtk, primary);
+      // Ranged-or-melee choice is held for modeHold seconds so it doesn't flip every tick.
+      if (u.modeHold > 0) u.modeHold -= dt;
+      if (!(u.modeHold > 0) || u.modeTarget !== target.id) {
+        u.modeRanged = !!rAtk && this.rangedBetter(u, target, rAtk, primary);
+        u.modeHold = ai.modeHold; u.modeTarget = target.id;
+      }
+      const wantRanged = !!rAtk && u.modeRanged;
       const shooting = wantRanged && gap >= rAtk.min;
       const band = shooting ? rAtk : primary;
       u.wantsSpace = !shooting && primary.min > 0 && gap < primary.min;
       // Too close to shoot but outside melee reach, and ranged is better: back off to
       // the ranged minimum. If that fails (cornered), fight in melee for a while.
       if (u.kiteBlock > 0) u.kiteBlock -= dt;
-      if (wantRanged && gap < rAtk.min && gap > primary.max && !(u.kiteBlock > 0)) {
+      // Hysteresis: start backing below the minimum, keep backing until kiteMargin past it.
+      if (!wantRanged || gap <= (primary ? primary.max : 0) || u.kiteBlock > 0 || gap >= rAtk.min + ai.kiteMargin) u.kiting = false;
+      else if (gap < rAtk.min) u.kiting = true;
+      // Close to the stop distance: the farther of stopFraction x max range and max range
+      // minus stopMargin (1 ft). Attacks start as soon as the foe is within max range.
+      const stopGap = Math.max(band.max * ai.stopFraction, band.max - ai.stopMargin);
+      if (u.kiting) {
         u.action = 'backing';
         u.stuckTime = 0;
-        const want = Math.min(speed, rAtk.min - gap + 0.01), x0 = u.x, y0 = u.y;
+        const want = Math.min(speed, rAtk.min + ai.kiteMargin - gap + 0.01), x0 = u.x, y0 = u.y;
         u.x -= dx * want;
         u.y -= dy * want;
         this.clampToRoom(u);
         const moved = Math.hypot(u.x - x0, u.y - y0);
         u.kiteStuck = moved < want * 0.5 ? (u.kiteStuck || 0) + dt : 0;
-        if (u.kiteStuck > ai.kiteStuckTime) { u.kiteBlock = ai.kiteBlockTime; u.kiteStuck = 0; }
-        return;
-      }
-      // Close to the stop distance: the farther of stopFraction x max range and max range
-      // minus stopMargin (1 ft). Attacks start as soon as the foe is within max range.
-      const stopGap = Math.max(band.max * ai.stopFraction, band.max - ai.stopMargin);
-      if (gap > stopGap) {
+        if (u.kiteStuck > ai.kiteStuckTime) { u.kiteBlock = ai.kiteBlockTime; u.kiteStuck = 0; u.kiting = false; }
+        // Still shoot while backing whenever the foe is past the minimum.
+      } else if (gap > stopGap) {
         u.action = gap > band.max ? 'moving' : (shooting ? 'shooting' : 'attacking');
         const stepLen = Math.min(speed, gap - stopGap + 0.01);
         u.x += dx * stepLen;

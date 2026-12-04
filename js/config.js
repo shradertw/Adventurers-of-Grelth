@@ -284,6 +284,8 @@
       stopFraction: 0.9,      // units stop closing at the farther of stopFraction x max range...
       stopMargin: 2,          // ...and max range - stopMargin (world units; 2 = 1 ft)
       rangedPreference: 1.0,  // hold and shoot if ranged DPS >= melee DPS x this; else advance to melee
+      kiteMargin: 6,          // back off to ranged minimum + this (3 ft), not just to the line
+      modeHold: 1,            // seconds a ranged-vs-melee choice is kept
       kiteStuckTime: 1,       // backing off to ranged distance but blocked this long...
       kiteBlockTime: 3,       // ...fight in melee this long before trying again
       stuckTime: 1.0,         // seconds without getting closer before trying another foe
