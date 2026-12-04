@@ -100,6 +100,7 @@ Units carry a **melee** weapon (`weapon`) and a **ranged** weapon (`ranged`). De
   - Aim error: each shot leaves within ±`aimError × aimRef / (aimRef + accuracy)` degrees of the target (20° at 0; Adventurer with Bow 6.3°), triangular so most land near center. Blunderbuss pellets fan out around the aimed line. Off-line shots go wide or hit whoever is in the way.
   - Hit roll: +0.5 attack value per accuracy point (`accuracyHit`).
   - The AI counts the chance of staying on line when it weighs a shot.
+- **Minimum range:** a ranged weapon can't fire inside the unit's melee reach: its min range is at least the melee weapon's max range (fists if none). Imp Rock 0.94–10, Grunt Javelin 3–30.
 - **Leading:** units with Intelligence above 8 (`CONFIG.combat.leadInt`) aim where a moving target will be when the shot arrives, from its observed velocity and the projectile's speed. Others aim at where it is now.
 - Projectiles fly at the target's position when fired. The first **enemy** on the path rolls to dodge (allies are passed through); defense × (1 + 0.5 × seconds of flight). A dodged shot keeps flying. A target that moves off the line isn't hit.
 - A unit holds at ~90% of its max range and shoots if its ranged DPS ≥ its melee DPS; otherwise it advances to melee and fires on the way whenever ranged is ready and in reach. Inside the minimum range it fights in melee.
