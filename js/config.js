@@ -222,6 +222,9 @@
       gripRegenDelay: 2, gripRegen: 6, disarmAt: 20, disarmTime: 3,
       gripRecover: 0.6,               // fraction of max grip after re-gripping
       pushDecay: 6,                   // knockback velocity decay per second
+      // Stamina: every attack costs attackStamina; regen staminaRegen/s starting
+      // staminaDelay s after the last spend. A unit waits when it can't pay.
+      staminaMax: 100, attackStamina: 10, staminaRegen: 20, staminaDelay: 0.5,
     },
 
     // Build-up effects. Hidden meters (0-meterMax) fill from hits and drain after

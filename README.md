@@ -43,6 +43,7 @@ Live on GitHub Pages from `main`.
 - Zoom with the mouse wheel or a pinch (0.5×–4×); the **1×** button resets. Zoom is saved.
 
 ## Combat
+- **Stamina:** 100 for every unit. Every attack (melee, shove, kick, ranged) costs 10; a unit without 10 waits (`winded`). Regenerates 20/s starting 0.5 s after the last attack. Bar under health (blue), above stance. `CONFIG.meters.staminaMax / attackStamina / staminaRegen / staminaDelay`.
 - Units have no body collision: they overlap and walk straight through each other. Only abilities (shove, kick) push. Bodies still block projectiles.
 - Units attack once a foe is within max range, and keep closing to the farther of 90% of max range and max range − 1 ft (`CONFIG.ai.stopFraction / stopMargin`; 1 ft = 2 world units).
 Each attack targets one of 14 body locations (head, torso, left/right hand, forearm, upper arm, thigh, shin, foot).

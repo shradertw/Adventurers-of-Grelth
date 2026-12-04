@@ -122,6 +122,9 @@
         fistAttacks: fists,
         // meters
         stance: def.maxStance,
+        maxStamina: m.staminaMax,
+        stamina: m.staminaMax,
+        lastSpend: -99,     // time stamina was last spent
         grip: def.maxGrip,
         // build-up meters (hidden) and active effects
         build: { slow: 0, bleed: 0, stun: 0 },
@@ -247,6 +250,8 @@
     updateMeters(u, dt) {
       const m = this.config.meters, t = this.state.time;
       this.updateEffects(u, dt);
+      // Stamina regen, after a short pause following the last spend.
+      if (u.stamina < u.maxStamina && t - u.lastSpend >= m.staminaDelay) u.stamina = Math.min(u.maxStamina, u.stamina + m.staminaRegen * dt);
       // knockback
       if (u.vx || u.vy) {
         u.x += u.vx * dt; u.y += u.vy * dt;
@@ -350,6 +355,8 @@
       if (u.cooldownLeft > 0) return;
       const available = attacks.filter((a) => gap >= a.min && gap <= a.max);
       if (!available.length) return;
+      // Every attack costs stamina; without enough, wait for it to recover.
+      if (u.stamina < this.config.meters.attackStamina) { u.action = 'winded'; return; }
       const choice = AI().choose(u, target, available, this);
       if (choice) this.perform(u, target, choice);
     }
@@ -555,6 +562,8 @@
       const cfg = this.config, C = Combat(), atk = c.atk, z = cfg.body.zones[c.zone];
       u.cooldownLeft = atk.cooldown;
       u.lastAttack = atk.name;
+      u.stamina = Math.max(0, u.stamina - cfg.meters.attackStamina);
+      u.lastSpend = this.state.time;
       this.stats.attacks += 1;
 
       const ang = Math.atan2(target.y - u.y, target.x - u.x);

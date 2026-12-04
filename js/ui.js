@@ -198,6 +198,7 @@
           : u.down > 0 ? 'down' : u.stunned > 0 ? 'stunned' : u.disarmed > 0 ? 'disarmed' : u.action;
         set('action', status);
         set('hp', `${fmt(u.hp)}/${u.maxHp}`);
+        set('sta', `${Math.floor(u.stamina)}/${u.maxStamina}`);
         set('stance', `${Math.round(u.stance)}/${u.maxStance}`);
         set('grip', `${Math.round(u.grip)}/${u.maxGrip}`);
         set('slow', `${Math.round(u.slowMult * 100)}%`);
@@ -328,7 +329,7 @@
           this.focusRow(u),
           kv([
             ['Target', '', 'target'],
-            ['Stance', '', 'stance'], ['Grip', '', 'grip'],
+            ['Stamina', '', 'sta'], ['Stance', '', 'stance'], ['Grip', '', 'grip'],
             ['Speed', '', 'slow'], ['Damage', '', 'weak'], ['Effects', '', 'fx'],
             ['Str', u.strength], ['Dex', u.dexterity], ['Fin', '', 'fin'], ['Agi', '', 'agi'], ['Int', '', 'int'], ['Con', u.constitution], ['End', `${u.endurance} · ${+(u.stanceRegen * (u.E || 1)).toFixed(1)}/s`],
             ['Attack', u.attack], ['Dodge', `${u.dodge} − ${u.hindrance} = ${u.dodgeEff}`], ['Deflect', u.deflect],
