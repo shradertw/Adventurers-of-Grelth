@@ -62,8 +62,12 @@ Each attack targets one of 14 body locations (head, torso, left/right hand, fore
 | Torso | ×2 crit from behind |
 | Hand | big grip loss → disarmed (fists) for a few seconds |
 | Arm | weakens damage for the battle, small grip loss |
-| Thigh / shin | slows for the battle, stance damage |
+| Thigh / shin | slows (heals over time), stance damage |
 | Foot | slows more, heavy stance damage, hard to hit |
+
+- **Wounds:** each leg/foot hit slows the unit (thigh 3%, shin 4%, foot 6%; floor 40% speed). Each wound heals on its own over `60 s × 5 / (5 + Constitution)` (Con 5 = 30 s). `CONFIG.body.woundTime / woundRef`.
+- **Constitution:** Adventurer 5, Rat 2, Imp 3, Grunt 6, Ogre 8.
+- Slowed units show 1–3 down chevrons under them: ≤90%, ≤70%, ≤50% speed.
 
 - **Stance** (max 40 + 4 × Str): no effect until it hits 0. Then it's broken: the unit is down (×2 damage taken) until stance refills completely. Hits on a downed unit do no stance damage, so recovery isn't interrupted.
 - **Endurance**: stance regen = 4 × Endurance per second (× Experience); starts 2 s after the last stance hit, immediately while down.

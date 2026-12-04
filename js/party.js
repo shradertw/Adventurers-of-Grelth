@@ -11,7 +11,7 @@
   const FAM_CATS = ['weapon', 'material', 'unit', 'family'];
   const emptyFam = () => ({ weapon: {}, material: {}, unit: {}, family: {} });
 
-  const NUM_FIELDS = ['cost', 'maxHp', 'strength', 'dexterity', 'finesse', 'endurance', 'dodge', 'moveSpeed', 'radius', 'experience'];
+  const NUM_FIELDS = ['cost', 'maxHp', 'strength', 'dexterity', 'finesse', 'endurance', 'constitution', 'dodge', 'moveSpeed', 'radius', 'experience'];
   const STR_FIELDS = ['name', 'team', 'family', 'shape', 'color', 'sprite', 'weapon', 'ranged', 'focus', 'focusMod'];
   const FIELDS = [...STR_FIELDS, ...NUM_FIELDS];
   // Fields from before weapons/armor; stripped from old saves.
@@ -27,7 +27,7 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
 
   const FALLBACK = {
-    name: 'Unknown', team: 'enemy', cost: 1, maxHp: 50, strength: 3, dexterity: 3, finesse: 3, endurance: 4, dodge: 3,
+    name: 'Unknown', team: 'enemy', cost: 1, maxHp: 50, strength: 3, dexterity: 3, finesse: 3, endurance: 4, constitution: 3, dodge: 3,
     moveSpeed: 12, radius: 3, shape: 'circle', color: '#888888', sprite: '', weapon: '', ranged: '',
     experience: 1, family: '', focus: 'optimal', focusMod: 'any',
   };

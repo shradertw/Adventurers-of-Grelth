@@ -324,7 +324,7 @@
             ['Target', '', 'target'],
             ['Stance', '', 'stance'], ['Grip', '', 'grip'],
             ['Speed', '', 'slow'], ['Damage', '', 'weak'],
-            ['Str', u.strength], ['Dex', u.dexterity], ['Fin', u.finesse], ['End', `${u.endurance} · ${+(u.stanceRegen * (u.E || 1)).toFixed(1)}/s`],
+            ['Str', u.strength], ['Dex', u.dexterity], ['Fin', u.finesse], ['Con', u.constitution], ['End', `${u.endurance} · ${+(u.stanceRegen * (u.E || 1)).toFixed(1)}/s`],
             ['Attack', u.attack], ['Dodge', `${u.dodge} − ${u.hindrance} = ${u.dodgeEff}`], ['Deflect', u.deflect],
             ['Move', u.moveSpeed], ['Size', u.radius], ['Cost', u.cost],
             ['Last', '', 'last'], ['Kills', u.kills, 'kills'], ['Dealt', u.damageDealt, 'dealt'],

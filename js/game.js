@@ -127,7 +127,8 @@
         down: 0,            // 1 while stance is broken (down until stance is full)
         stunned: 0,         // seconds left stunned
         disarmed: 0,        // seconds left disarmed
-        slowMult: 1,        // from leg/foot hits, rest of battle
+        slowMult: 1,        // from leg/foot wounds; each heals over time
+        wounds: [],         // { amt, rate } slow per wound, healing at rate/s
         damageMult: 1,      // from arm hits, rest of battle
         lastStanceHit: -99,
         lastGripHit: -99,
@@ -235,6 +236,12 @@
 
     updateMeters(u, dt) {
       const m = this.config.meters, t = this.state.time;
+      // Wounds heal
+      if (u.wounds && u.wounds.length) {
+        for (const w of u.wounds) w.amt -= w.rate * dt;
+        u.wounds = u.wounds.filter((w) => w.amt > 1e-6);
+        u.slowMult = Math.min(1, 1 - u.wounds.reduce((a, w) => a + w.amt, 0));
+      }
       // knockback
       if (u.vx || u.vy) {
         u.x += u.vx * dt; u.y += u.vy * dt;
@@ -717,7 +724,15 @@
         }
       }
       // Rest-of-battle injuries
-      if (z.slow) target.slowMult = Math.max(cfg.body.minSpeedMult, +(target.slowMult - z.slow).toFixed(3));
+      if (z.slow) {
+        // Healing wound: the slow (capped at the floor) fades over woundTime x woundRef / (woundRef + Con).
+        const amt = Math.min(z.slow, target.slowMult - cfg.body.minSpeedMult);
+        if (amt > 0) {
+          const T = cfg.body.woundTime * cfg.body.woundRef / (cfg.body.woundRef + Math.max(0, +target.constitution || 0));
+          target.wounds.push({ amt, rate: z.slow / T });
+          target.slowMult = 1 - target.wounds.reduce((a, w) => a + w.amt, 0);
+        }
+      }
       if (z.weaken) target.damageMult = Math.max(cfg.body.minDamageMult, +(target.damageMult - z.weaken * offK).toFixed(3));
       // Stun (head)
       if (zone === 'head' && dmg > 0) {
