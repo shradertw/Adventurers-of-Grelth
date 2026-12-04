@@ -36,10 +36,10 @@
         maxHp: 100, strength: 5, dexterity: 7, finesse: 6, dodge: 9, agility: 10, intelligence: 4, endurance: 5, constitution: 5, moveSpeed: 19, radius: 4,
         shape: 'circle', color: '#a07a4a', sprite: '',
         weapon: 'hand-axe', ranged: 'flintlock',
-        armor: { head: 'cloth-hood', torso: 'leather-torso', arms: '', hands: 'cloth-wraps', legs: 'cloth-pants', feet: 'leather-boots', offhand: '' },
+        armor: { head: 'cloth-hood', torso: 'leather-torso', arms: '', hands: 'cloth-wraps', legs: 'cloth-pants', feet: 'leather-boots', offhand: 'buckler' },
         focus: 'optimal', focusMod: 'any',
         experience: 1, family: 'human',
-        familiarity: { weapon: { axe: 9700, firearm: 9700 }, material: { leather: 9700, cloth: 9700 }, unit: {}, family: {} },
+        familiarity: { weapon: { axe: 9700, firearm: 9700 }, material: { leather: 9700, cloth: 9700, wood: 9700 }, unit: {}, family: {} },
         tendencies: { head: 1, torso: 1, arms: 1, hands: 1.2, legs: 1, feet: 1, slash: 1, thrust: 1, strike: 1, shove: 1, kick: 1.2 },
       },
       warrior: {
@@ -69,21 +69,21 @@
         maxHp: 85, strength: 3, dexterity: 8, finesse: 8, dodge: 12, agility: 10, intelligence: 6, endurance: 4, constitution: 4, moveSpeed: 22, radius: 4,
         shape: 'circle', color: '#7a72a0', sprite: '',
         weapon: 'dagger', ranged: 'bow',
-        armor: { head: 'cloth-hood', torso: 'cloth-shirt', arms: 'cloth-sleeves', hands: 'cloth-wraps', legs: 'cloth-pants', feet: 'cloth-shoes', offhand: '' },
+        armor: { head: 'cloth-hood', torso: 'cloth-shirt', arms: 'cloth-sleeves', hands: 'cloth-wraps', legs: 'cloth-pants', feet: 'cloth-shoes', offhand: 'buckler' },
         focus: 'optimal', focusMod: 'any',
         experience: 1, family: 'human',
-        familiarity: { weapon: { dagger: 9700, bow: 9700 }, material: { cloth: 9700 }, unit: {}, family: {} },
+        familiarity: { weapon: { dagger: 9700, bow: 9700 }, material: { cloth: 9700, wood: 9700 }, unit: {}, family: {} },
         tendencies: { head: 0.9, torso: 1, arms: 1, hands: 1.3, legs: 1.2, feet: 1, slash: 1, thrust: 1.2, strike: 1, shove: 0.6, kick: 0.8 },
       },
       blaster: {
         name: 'Blaster', cost: 12,
         maxHp: 95, strength: 4, dexterity: 5, finesse: 5, dodge: 7, agility: 10, intelligence: 4, endurance: 5, constitution: 5, moveSpeed: 17, radius: 4,
         shape: 'circle', color: '#d48a3c', sprite: '',
-        weapon: '', ranged: 'blunderbuss',
+        weapon: 'short-sword', ranged: 'blunderbuss',
         armor: { head: 'leather-cap', torso: 'leather-torso', arms: 'cloth-sleeves', hands: 'cloth-wraps', legs: 'cloth-pants', feet: 'leather-boots', offhand: '' },
         focus: 'optimal', focusMod: 'any',
         experience: 1, family: 'human',
-        familiarity: { weapon: { firearm: 9700, unarmed: 9700 }, material: { leather: 9700, cloth: 9700 }, unit: {}, family: {} },
+        familiarity: { weapon: { firearm: 9700, sword: 9700 }, material: { leather: 9700, cloth: 9700 }, unit: {}, family: {} },
         tendencies: { head: 1, torso: 1, arms: 1, hands: 1, legs: 1, feet: 1, slash: 1, thrust: 1, strike: 1, shove: 1, kick: 1 },
       },
       sentry: {
@@ -193,6 +193,8 @@
       'plate-greaves': { kind: 'armor', name: 'Plate Greaves', slot: 'legs', material: 'plate', coverage: ['thigh', 'shin'], drFlat: 4, drPct: 0.3, resist: { sharp: 0.1, pierce: 0.1, blunt: 0 }, hindrance: 2.4 },
       'plate-sabatons': { kind: 'armor', name: 'Plate Sabatons', slot: 'feet', material: 'plate', coverage: ['foot'], drFlat: 2, drPct: 0.25, resist: { sharp: 0.1, pierce: 0.1, blunt: 0 }, hindrance: 1 },
       // Shield: off-hand armor. Passive DR on torso and arms; Raise Shield adds raiseDr everywhere for raiseTime s or one hit.
+      // Buckler: off-hand, small arm DR. Parry: catch the next melee hit within parryTime s, take nothing, riposte.
+      buckler: { kind: 'armor', name: 'Buckler', slot: 'offhand', material: 'wood', coverage: ['upperArm', 'forearm'], drFlat: 1, drPct: 0, resist: { sharp: 0, pierce: 0, blunt: 0 }, hindrance: 0.3, parryTime: 0.5, parryCost: 30, parryRefund: 20 },
       'round-shield': { kind: 'armor', name: 'Round Shield', slot: 'offhand', material: 'wood', coverage: ['torso', 'upperArm', 'forearm'], drFlat: 2, drPct: 0, resist: { sharp: 0, pierce: 0, blunt: 0 }, hindrance: 0.8, raiseDr: 100, raiseTime: 1 },
     },
 

@@ -126,6 +126,7 @@
         stamina: m.staminaMax,
         lastSpend: -99,     // time stamina was last spent
         shieldUp: 0,        // seconds left on a raised shield
+        parrying: 0,        // seconds left on a parry
         grip: def.maxGrip,
         // build-up meters (hidden) and active effects
         build: { slow: 0, bleed: 0, stun: 0 },
@@ -252,6 +253,7 @@
       const m = this.config.meters, t = this.state.time;
       this.updateEffects(u, dt);
       if (u.shieldUp > 0) u.shieldUp = Math.max(0, u.shieldUp - dt);
+      if (u.parrying > 0) u.parrying = Math.max(0, u.parrying - dt);
       // Stamina regen, after a short pause following the last spend.
       if (u.stamina < u.maxStamina && t - u.lastSpend >= m.staminaDelay) u.stamina = Math.min(u.maxStamina, u.stamina + m.staminaRegen * dt);
       // knockback
@@ -379,6 +381,7 @@
       }
 
       this.maybeRaiseShield(u, foes);
+      this.maybeParry(u, foes);
       if (u.cooldownLeft > 0) return;
       // Range check after this step's movement.
       const gapNow = gapTo(target);
@@ -391,6 +394,39 @@
     }
 
     standing(u) { return u.alive && !(u.down > 0) && !(u.stunned > 0); }
+
+    // Parry: when a foe targeting this unit is about to hit it in melee, pay parryCost
+    // for parryTime s; the next melee hit is caught (see perform).
+    maybeParry(u, foes) {
+      const cfg = this.config, C = Combat(), bk = C.parryOf(u);
+      if (!bk || u.parrying > 0 || !this.standing(u) || u.disarmed > 0 || u.stamina < bk.parryCost) return;
+      for (const f of foes) {
+        if (f.targetId !== u.id || !this.standing(f) || f.cooldownLeft > cfg.ai.shieldTell) continue;
+        const gap = Math.max(0, dist(u, f) - u.radius - f.radius);
+        const atks = ((f.disarmed ? f.fistAttacks : f.attacks) || []).filter((a) => a.kind !== 'ranged');
+        if (!atks.some((a) => gap >= a.min && gap <= a.max)) continue;
+        u.parrying = bk.parryTime;
+        u.stamina = Math.max(0, u.stamina - bk.parryCost);
+        u.lastSpend = this.state.time;
+        this.emit('parryReady', { unit: u });
+        return;
+      }
+    }
+
+    // A caught melee hit: no effect on the parrier, who regains parryRefund stamina and
+    // strikes back for the hit's raw damage + a main-hand roll, through the attacker's torso armor.
+    parry(u, target, atk, raw) {
+      const cfg = this.config, C = Combat(), bk = C.parryOf(target);
+      target.parrying = 0;
+      if (bk) target.stamina = Math.min(target.maxStamina, target.stamina + bk.parryRefund);
+      const main = ((target.disarmed ? target.fistAttacks : target.attacks) || []).find((a) => a.kind === 'weapon');
+      const back = raw + (main ? C.rollRaw(target, main, 'torso', cfg, this.rng) : 0);
+      const dmg = C.reduce(back, u, 'torso', main ? main.dtype : 'blunt', cfg);
+      this.attackFx.push({ type: main ? main.name : 'strike', x: target.x, y: target.y, tx: u.x, ty: u.y, angle: Math.atan2(u.y - target.y, u.x - target.x), reach: target.radius + 2, hit: true, color: target.color, life: cfg.fx.attackLife, maxLife: cfg.fx.attackLife });
+      this.addText(target, 'parry', '#e8d27a');
+      this.emit('parry', { unit: target, by: u, damage: dmg });
+      if (dmg > 0) this.applyDamage(target, u, dmg);
+    }
 
     // Raise Shield: when a foe targeting this unit is about to attack it (in range,
     // ready within shieldTell s), spend stamina for +raiseDr flat DR for raiseTime s or one hit.
@@ -648,6 +684,7 @@
       let raw = C.rollRaw(u, atk, c.zone, cfg, this.rng);
       const crit = c.zone === 'torso' && behind && raw > 0;
       if (crit) { raw = Math.round(raw * z.critBehind); this.stats.crits += 1; }
+      if (target.parrying > 0) { this.parry(u, target, atk, raw); return; }
       this.applyHit(u, target, atk, c.zone, c.side, loc, raw, crit);
 
       // Splash (AoE weapons): others near the impact take a torso hit from the same roll.

@@ -275,6 +275,12 @@
         ctx.beginPath(); ctx.arc(x, y, r + 1.75, u.facing - 0.9, u.facing + 0.9); ctx.stroke();
         ctx.lineCap = 'butt';
       }
+      // Parrying: short bright arc on the facing side.
+      if (u.parrying > 0) {
+        ctx.strokeStyle = '#e8d27a'; ctx.lineWidth = 0.7; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(x, y, r + 1.1, u.facing - 0.5, u.facing + 0.5); ctx.stroke();
+        ctx.lineCap = 'butt';
+      }
       // Slowed: down chevrons under the unit, one per Slow stack (max 3 shown).
       const nCh = Math.min(3, (u.slowStacks || []).length);
       if (nCh) {
