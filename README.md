@@ -96,7 +96,7 @@ Units carry a **melee** weapon (`weapon`) and a **ranged** weapon (`ranged`). De
 | Bow | 3–6 + ½ Str | 20–50 | 120 | 1.5 s | 7 |
 | Crossbow | 7–12 | 20–120 | 240 | 3 s | 9 |
 | Flintlock | 11–18 | 20–90 | 500 | 3.5 s | 5 |
-| Blunderbuss | 1 × 10 pellets, 10° cone | 20–60 | 60 | 4 s | 3 |
+| Blunderbuss | 1 × 10 pellets, 10° cone | 10–30 | 60 | 4 s | 3 |
 | Rock | 2–4 + Str | 20–70 | 50 | 1 s | 4 |
 | Slingshot | 2–4 + ½ Str | 20–60 | 180 | 1.3 s | 6 |
 | Javelin | 5–10 + Str | 20–60 | 100 | 2 s | 6 |
@@ -105,7 +105,7 @@ Units carry a **melee** weapon (`weapon`) and a **ranged** weapon (`ranged`). De
   - Aim error: each shot leaves within ±`aimError × aimRef / (aimRef + accuracy)` degrees of the target (20° at 0; Adventurer with Bow 6.3°), triangular so most land near center. Blunderbuss pellets fan out around the aimed line. Off-line shots go wide or hit whoever is in the way.
   - Hit roll: +0.5 attack value per accuracy point (`accuracyHit`).
   - The AI counts the chance of staying on line when it weighs a shot.
-- **Minimum range:** no ranged attacks closer than 20 ft (`CONFIG.combat.rangedMinDistance`) or inside the unit's melee reach, whichever is farther. Too close with ranged the better option: the unit backs off to the minimum + 6 ft (`CONFIG.ai.kiteMargin`), shooting whenever it can; if blocked for 1 s (cornered), it fights in melee for 3 s first (`CONFIG.ai.kiteStuckTime / kiteBlockTime`). With melee as strong or the foe in melee reach, it closes and fights. The ranged-or-melee choice is held for 1 s (`CONFIG.ai.modeHold`).
+- **Minimum range:** each ranged weapon's own minimum (20 ft for most, Blunderbuss 10 ft; new ranged items default to 20), and never inside the unit's melee reach. Too close with ranged the better option: the unit backs off to the minimum + 6 ft (`CONFIG.ai.kiteMargin`), shooting whenever it can; if blocked for 1 s (cornered), it fights in melee for 3 s first (`CONFIG.ai.kiteStuckTime / kiteBlockTime`). With melee as strong or the foe in melee reach, it closes and fights. The ranged-or-melee choice is held for 1 s (`CONFIG.ai.modeHold`).
 - **Leading:** units with Intelligence above 8 (`CONFIG.combat.leadInt`) aim where a moving target will be when the shot arrives, from its observed velocity and the projectile's speed. Others aim at where it is now.
 - Projectiles fly at the target's position when fired. The first **enemy** on the path rolls to dodge (allies are passed through); defense × (1 + 0.5 × seconds of flight). A dodged shot keeps flying. A target that moves off the line isn't hit.
 - A unit holds at ~90% of its max range and shoots if its ranged DPS ≥ its melee DPS; otherwise it advances to melee and fires on the way whenever ranged is ready and in reach. Inside the minimum range it fights in melee.

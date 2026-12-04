@@ -95,7 +95,7 @@
       bow: { kind: 'weapon', ranged: true, name: 'Bow', type: 'bow', verb: 'shoot', dtype: 'pierce', projectile: 'arrow', damageBase: 2, diceCount: 1, diceSides: 4, strScale: 0.5, attackValue: 4, accuracy: 7, rangeMin: 20, rangeMax: 50, projectileSpeed: 120, attackTime: 1.5, pellets: 1, spread: 0, stance: 0.5, weight: 1 },
       crossbow: { kind: 'weapon', ranged: true, name: 'Crossbow', type: 'crossbow', verb: 'shoot', dtype: 'pierce', projectile: 'bolt', damageBase: 6, diceCount: 1, diceSides: 6, strScale: 0, attackValue: 5, accuracy: 9, rangeMin: 20, rangeMax: 120, projectileSpeed: 240, attackTime: 3, pellets: 1, spread: 0, stance: 0.6, weight: 3 },
       flintlock: { kind: 'weapon', ranged: true, name: 'Flintlock', type: 'firearm', verb: 'shoot', dtype: 'pierce', projectile: 'bullet', damageBase: 10, diceCount: 1, diceSides: 8, strScale: 0, attackValue: 4, accuracy: 5, rangeMin: 20, rangeMax: 90, projectileSpeed: 500, attackTime: 3.5, pellets: 1, spread: 0, stance: 0.8, weight: 2 },
-      blunderbuss: { kind: 'weapon', ranged: true, name: 'Blunderbuss', type: 'firearm', verb: 'shoot', dtype: 'pierce', projectile: 'pellet', damageBase: 1, diceCount: 0, diceSides: 1, strScale: 0, attackValue: 3, accuracy: 3, rangeMin: 20, rangeMax: 60, projectileSpeed: 60, attackTime: 4, pellets: 10, spread: 10, stance: 0.4, weight: 4 },
+      blunderbuss: { kind: 'weapon', ranged: true, name: 'Blunderbuss', type: 'firearm', verb: 'shoot', dtype: 'pierce', projectile: 'pellet', damageBase: 1, diceCount: 0, diceSides: 1, strScale: 0, attackValue: 3, accuracy: 3, rangeMin: 10, rangeMax: 30, projectileSpeed: 60, attackTime: 4, pellets: 10, spread: 10, stance: 0.4, weight: 4 },
       rock: { kind: 'weapon', ranged: true, name: 'Rock', type: 'thrown', verb: 'throw', dtype: 'blunt', projectile: 'rock', damageBase: 1, diceCount: 1, diceSides: 3, strScale: 1, attackValue: 3, accuracy: 4, rangeMin: 20, rangeMax: 70, projectileSpeed: 50, attackTime: 1, pellets: 1, spread: 0, stance: 0.6, weight: 0 },
       slingshot: { kind: 'weapon', ranged: true, name: 'Slingshot', type: 'sling', verb: 'shoot', dtype: 'blunt', projectile: 'stone', damageBase: 1, diceCount: 1, diceSides: 3, strScale: 0.5, attackValue: 4, accuracy: 6, rangeMin: 20, rangeMax: 60, projectileSpeed: 180, attackTime: 1.3, pellets: 1, spread: 0, stance: 0.5, weight: 0 },
       javelin: { kind: 'weapon', ranged: true, name: 'Javelin', type: 'thrown', verb: 'throw', dtype: 'pierce', projectile: 'javelin', damageBase: 4, diceCount: 1, diceSides: 6, strScale: 1, attackValue: 4, accuracy: 6, rangeMin: 20, rangeMax: 60, projectileSpeed: 100, attackTime: 2, pellets: 1, spread: 0, stance: 0.7, weight: 2 },
@@ -200,7 +200,6 @@
       aimRef: 6,             // error = aimError * aimRef / (aimRef + accuracy), triangular within ±error
       accuracyHit: 0.5,      // accuracy added to a ranged attack value, per point
       leadInt: 8,             // Intelligence above this: ranged shots lead moving targets
-      rangedMinDistance: 20,  // ft; no ranged attacks closer than this (also >= melee reach)
       projectileOvershoot: 1.3, // projectiles fly this x max range before vanishing
       downedDamage: 2.0,    // damage multiplier vs a downed unit
       downedDefense: 0.2,   // defense multiplier while downed

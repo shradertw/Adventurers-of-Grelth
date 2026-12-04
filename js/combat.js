@@ -21,7 +21,7 @@
     'projectileSpeed', 'attackTime', 'pellets', 'spread', 'stance', 'weight'];
   const RANGED_STR = ['name', 'type', 'verb', 'dtype', 'projectile'];
   const RANGED_BASE = { name: 'Ranged', type: 'thrown', verb: 'throw', dtype: 'blunt', projectile: 'rock', damageBase: 1, diceCount: 1, diceSides: 2,
-    strScale: 0, attackValue: 3, accuracy: 5, rangeMin: 0, rangeMax: 10, projectileSpeed: 30, attackTime: 1.5, pellets: 1, spread: 0, stance: 0.5, weight: 0 };
+    strScale: 0, attackValue: 3, accuracy: 5, rangeMin: 20, rangeMax: 40, projectileSpeed: 60, attackTime: 1.5, pellets: 1, spread: 0, stance: 0.5, weight: 0 };
   const ARMOR_NUM = ['drFlat', 'drPct', 'hindrance'];
   const ARMOR_STR = ['name', 'slot', 'material'];
 
@@ -155,10 +155,10 @@
       const [damageMin, damageMax] = Combat.damageRange(def.strength, w);
       const attacks = Combat.attacksFor(def, w, cfg);
       if (rw) {
-        // No shooting inside melee reach (melee weapon's max range, fists if none) or the base minimum.
+        // Min range: the weapon's own minimum, but never inside melee reach (fists if no weapon).
         const ra = Combat.rangedAttack(rw);
         const meleeMax = Math.max(0, ...attacks.filter((x) => x.kind === 'weapon').map((x) => x.max));
-        ra.min = Math.max(ra.min, meleeMax, cfg.combat.rangedMinDistance || 0);
+        ra.min = Math.max(ra.min, meleeMax);
         attacks.push(ra);
       }
       const za = Combat.zoneArmor(armor, cfg);
