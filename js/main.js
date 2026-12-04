@@ -19,7 +19,8 @@
 
   // 3: saves store diffs from base. 4: power costs x5-ish (Rat 1, Imp 5, Grunt 10, Ogre 20).
   // 5: 'hero' team -> 'friendly', heroParty -> playerParty, familiarity 'enemy' -> 'unit'.
-  const DATA_VERSION = 5;
+  // 6: human templates (Bandit, Warrior, Guard, Thief, Blaster, Sentry) added to encounter pools.
+  const DATA_VERSION = 6;
 
   // Saved data merged over defaults. Saves (v3+) store only fields changed from
   // the base templates/items, so base updates reach existing saves. Older saves
@@ -59,6 +60,10 @@
     }
     if (!Array.isArray(location.rooms)) location.rooms = Party.clone(cfg.defaults.location.rooms);
     // Fill settings added after a room or chest was saved from the default at the same index.
+    if ((d.version || 0) < 6 && d.location) {
+      const added = ['bandit', 'warrior', 'guard', 'thief', 'blaster', 'sentry'];
+      for (const enc of location.encounters || []) if (Array.isArray(enc.pool)) for (const id of added) if (!enc.pool.includes(id)) enc.pool.push(id);
+    }
     location.rooms.forEach((r, ri) => {
       const dr = cfg.defaults.location.rooms[ri];
       if (!dr) return;
@@ -249,6 +254,8 @@
       case 'disarm': log(`${d.unit.name} is disarmed`, 'status'); break;
       case 'regrip': log(`${d.unit.name} regrips`); break;
       case 'stun': log(`${d.unit.name} is stunned`, 'status'); break;
+      case 'block': log(`${d.unit.name} blocks`, 'status'); break;
+      case 'parry': log(`${d.unit.name} parries ${d.by.name}${d.down ? ' · down' : ''}`, 'status'); break;
       case 'slow': log(`${d.unit.name} is slowed`, 'status'); break;
       case 'bleed': log(`${d.unit.name} is bleeding`, 'status'); break;
       case 'concussed': log(`${d.unit.name} is concussed`, 'status'); break;

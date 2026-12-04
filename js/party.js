@@ -12,12 +12,13 @@
   const emptyFam = () => ({ weapon: {}, material: {}, unit: {}, family: {} });
 
   const NUM_FIELDS = ['cost', 'maxHp', 'strength', 'dexterity', 'finesse', 'agility', 'intelligence', 'endurance', 'constitution', 'dodge', 'moveSpeed', 'radius', 'experience'];
-  const STR_FIELDS = ['name', 'team', 'family', 'shape', 'color', 'sprite', 'weapon', 'ranged', 'focus', 'focusMod'];
+  const STR_FIELDS = ['name', 'family', 'shape', 'color', 'sprite', 'weapon', 'ranged', 'focus', 'focusMod'];
   const FIELDS = [...STR_FIELDS, ...NUM_FIELDS];
   // Fields from before weapons/armor; stripped from old saves.
-  const OBSOLETE = ['damageMin', 'damageMax', 'missChance', 'attackRange', 'attackCooldown', 'aoeRadius'];
-  const SLOTS = ['head', 'torso', 'arms', 'hands', 'legs', 'feet'];
-  const emptyArmor = () => ({ head: '', torso: '', arms: '', hands: '', legs: '', feet: '' });
+  // team: templates no longer have a side; the party a unit is in decides it.
+  const OBSOLETE = ['damageMin', 'damageMax', 'missChance', 'attackRange', 'attackCooldown', 'aoeRadius', 'team'];
+  const SLOTS = ['head', 'torso', 'arms', 'hands', 'legs', 'feet', 'offhand'];
+  const emptyArmor = () => ({ head: '', torso: '', arms: '', hands: '', legs: '', feet: '', offhand: '' });
   const TENDENCY_KEYS = ['head', 'torso', 'arms', 'hands', 'legs', 'feet', 'slash', 'thrust', 'strike', 'bite', 'shove', 'kick', 'shoot', 'throw'];
   const neutralTendencies = () => Object.fromEntries(TENDENCY_KEYS.map((k) => [k, 1]));
 
@@ -27,7 +28,7 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
 
   const FALLBACK = {
-    name: 'Unknown', team: 'enemy', cost: 1, maxHp: 50, strength: 3, dexterity: 3, finesse: 3, agility: 10, intelligence: 3, endurance: 4, constitution: 3, dodge: 3,
+    name: 'Unknown', cost: 1, maxHp: 50, strength: 3, dexterity: 3, finesse: 3, agility: 10, intelligence: 3, endurance: 4, constitution: 3, dodge: 3,
     moveSpeed: 12, radius: 3, shape: 'circle', color: '#888888', sprite: '', weapon: '', ranged: '',
     experience: 1, family: '', focus: 'optimal', focusMod: 'any',
   };
@@ -194,7 +195,6 @@
       if (obj.tendencies && typeof obj.tendencies === 'object') {
         for (const k of TENDENCY_KEYS) { const v = Number(obj.tendencies[k]); if (Number.isFinite(v)) t.tendencies[k] = v; }
       }
-      if (t.team !== 'friendly' && t.team !== 'enemy') t.team = fallbackTeam || 'enemy';
       if (t.shape !== 'circle' && t.shape !== 'square') t.shape = 'circle';
       if (!FOCUS.includes(t.focus)) t.focus = 'optimal';
       if (!MODS.includes(t.focusMod)) t.focusMod = 'any';

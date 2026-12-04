@@ -3,6 +3,8 @@ An autobattler idle game inpired by Clickpocalypse 2.
 
 
 **Version:** shown at the bottom of Settings. Set in `js/version.js` (semantic, bumped every PR) and as `?v=` on the script/stylesheet tags in `index.html` so browsers fetch fresh files.
+
+**Sides:** templates have no side. A unit is friendly or enemy by the party it's in; Edit Party lists every template for both parties, and the enemy roll uses the location's encounter pool.
 ## Run
 Open `index.html` in a browser. No build step or dependencies.
 Live on GitHub Pages from `main`.
@@ -44,6 +46,22 @@ Live on GitHub Pages from `main`.
 - At zoom 1, 100 ft fit the screen's shorter side (`CONFIG.camera.fitUnits`).
 - If the room fits on screen at the current zoom, the camera centers on it; otherwise it glides to the center of the standing heroes (all heroes if none are standing).
 - Zoom with the mouse wheel or a pinch (0.5×–4×); the **1×** button resets. Zoom is saved.
+
+## Human units
+| Template | Cost | HP | Str/Dex/Fin | Dodge | Move | Melee | Ranged | Armor |
+|---|---|---|---|---|---|---|---|---|
+| Adventurer | 3 | 100 | 5/6/6 | 8 | 18 | Short Sword | Bow | Leather |
+| Bandit | 10 | 100 | 5/7/6 | 9 | 19 | Hand Axe + Buckler | Flintlock | Cloth + leather |
+| Warrior | 18 | 120 | 8/5/4 | 5 | 15 | Battle Axe | Javelin | Full plate |
+| Guard | 15 | 110 | 6/6/6 | 6 | 16 | Short Sword + Round Shield | Crossbow | Mail + leather |
+| Thief | 8 | 85 | 3/8/8 | 12 | 22 | Dagger + Buckler | Bow | Cloth |
+| Blaster | 12 | 95 | 4/5/5 | 7 | 17 | Short Sword | Blunderbuss | Leather + cloth |
+| Sentry | 14 | 110 | 6/6/7 | 6 | 16 | Spear | Crossbow | Full mail |
+
+- All are in the default enemy pool. With the default 10 Power allowance, only those costing 10 or less roll.
+- **Shields** go in the Off-hand armor slot. Passive flat DR on torso and arms. **Raise Shield**: when a foe targeting the unit is about to attack it (within `ai.shieldTell` s), spend 10 Stamina for +100 flat DR on every zone for 1 s or until the next hit lands (`raiseDr`, `raiseTime` on the shield).
+- **Bucklers** (off-hand): +1 flat DR on arms. **Parry** instead of Raise Shield: when a foe targeting the unit is about to hit it in melee, spend 30 Stamina; the next melee hit within 0.5 s is caught (no damage, stance, grip or build-up) and the attacker takes 50 stance damage. A kick isn't caught: it breaks the parry and deals 70 stance damage to the parrier. Ranged hits aren't parried. (`parryTime`, `parryCost`, `parryStance`, `parryKickStance` on the item.)
+- Armor sets: Cloth (hood, shirt, sleeves, wraps, pants, shoes), Mail (coif, hauberk, sleeves, gloves, chausses, boots), Plate (helm, cuirass, vambraces, gauntlets, greaves, sabatons). Heavier sets have more DR and more hindrance (less dodge).
 
 ## Combat
 - **Inspect:** tap a unit for a mini card (bottom on phones, top-right on screens 760 px and wider): name, status, HP / Stamina / Stance bars, weapons with damage. Its range circles show even with Ranges off. Tap empty floor or × to close. Off in Edit Mode.
@@ -96,7 +114,7 @@ Units carry a **melee** weapon (`weapon`) and a **ranged** weapon (`ranged`). De
 | Bow | 3–6 + ½ Str | 20–50 | 120 | 1.5 s | 7 |
 | Crossbow | 7–12 | 20–120 | 240 | 3 s | 9 |
 | Flintlock | 11–18 | 20–90 | 500 | 3.5 s | 5 |
-| Blunderbuss | 1 × 10 pellets, 10° cone | 20–60 | 60 | 4 s | 3 |
+| Blunderbuss | 1 × 10 pellets, 10° cone | 10–30 | 60 | 4 s | 3 |
 | Rock | 2–4 + Str | 20–70 | 50 | 1 s | 4 |
 | Slingshot | 2–4 + ½ Str | 20–60 | 180 | 1.3 s | 6 |
 | Javelin | 5–10 + Str | 20–60 | 100 | 2 s | 6 |
@@ -105,7 +123,7 @@ Units carry a **melee** weapon (`weapon`) and a **ranged** weapon (`ranged`). De
   - Aim error: each shot leaves within ±`aimError × aimRef / (aimRef + accuracy)` degrees of the target (20° at 0; Adventurer with Bow 6.3°), triangular so most land near center. Blunderbuss pellets fan out around the aimed line. Off-line shots go wide or hit whoever is in the way.
   - Hit roll: +0.5 attack value per accuracy point (`accuracyHit`).
   - The AI counts the chance of staying on line when it weighs a shot.
-- **Minimum range:** no ranged attacks closer than 20 ft (`CONFIG.combat.rangedMinDistance`) or inside the unit's melee reach, whichever is farther. Too close with ranged the better option: the unit backs off to the minimum + 6 ft (`CONFIG.ai.kiteMargin`), shooting whenever it can; if blocked for 1 s (cornered), it fights in melee for 3 s first (`CONFIG.ai.kiteStuckTime / kiteBlockTime`). With melee as strong or the foe in melee reach, it closes and fights. The ranged-or-melee choice is held for 1 s (`CONFIG.ai.modeHold`).
+- **Minimum range:** each ranged weapon's own minimum (20 ft for most, Blunderbuss 10 ft; new ranged items default to 20), and never inside the unit's melee reach. Too close with ranged the better option: the unit backs off to the minimum + 6 ft (`CONFIG.ai.kiteMargin`), shooting whenever it can; if blocked for 1 s (cornered), it fights in melee for 3 s first (`CONFIG.ai.kiteStuckTime / kiteBlockTime`). With melee as strong or the foe in melee reach, it closes and fights. The ranged-or-melee choice is held for 1 s (`CONFIG.ai.modeHold`).
 - **Leading:** units with Intelligence above 8 (`CONFIG.combat.leadInt`) aim where a moving target will be when the shot arrives, from its observed velocity and the projectile's speed. Others aim at where it is now.
 - Projectiles fly at the target's position when fired. The first **enemy** on the path rolls to dodge (allies are passed through); defense × (1 + 0.5 × seconds of flight). A dodged shot keeps flying. A target that moves off the line isn't hit.
 - A unit holds at ~90% of its max range and shoots if its ranged DPS ≥ its melee DPS; otherwise it advances to melee and fires on the way whenever ranged is ready and in reach. Inside the minimum range it fights in melee.
@@ -168,7 +186,7 @@ Saves store only fields changed from the base templates/items (data version 3), 
 Unit (embeds the items it uses):
 ```json
 { "format": "grelth-unit", "version": 2, "id": "grunt",
-  "name": "Grunt", "team": "enemy", "shape": "square", "color": "#e05555", "sprite": "", "weapon": "hand-axe",
+  "name": "Grunt", "shape": "square", "color": "#e05555", "sprite": "", "weapon": "hand-axe",
   "cost": 3, "maxHp": 100, "strength": 7, "dexterity": 6, "dodge": 7, "moveSpeed": 14, "radius": 4,
   "armor": { "head": "", "torso": "leather-torso", "hands": "", "legs": "leather-pants", "feet": "leather-boots" },
   "items": { "hand-axe": { "kind": "weapon", "...": "..." } } }

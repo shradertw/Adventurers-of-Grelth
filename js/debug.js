@@ -105,7 +105,7 @@
       }, label);
       const teamSel = h('select', { onchange: (ev) => { e.addTeam = ev.target.value; e.addTemplate = ''; this.build(); } },
         ['friendly', 'enemy'].map((t) => h('option', { value: t, selected: t === e.addTeam }, t)));
-      const tpls = Object.entries(app.templates).filter(([, t]) => t.team === e.addTeam);
+      const tpls = Object.entries(app.templates);
       if (!tpls.some(([id]) => id === e.addTemplate)) e.addTemplate = tpls.length ? tpls[0][0] : '';
       const tplSel = h('select', { onchange: (ev) => { e.addTemplate = ev.target.value; } },
         tpls.map(([id, t]) => h('option', { value: id, selected: id === e.addTemplate }, t.name)));

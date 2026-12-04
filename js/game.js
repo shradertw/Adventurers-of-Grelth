@@ -125,6 +125,8 @@
         maxStamina: m.staminaMax,
         stamina: m.staminaMax,
         lastSpend: -99,     // time stamina was last spent
+        shieldUp: 0,        // seconds left on a raised shield
+        parrying: 0,        // seconds left on a parry
         grip: def.maxGrip,
         // build-up meters (hidden) and active effects
         build: { slow: 0, bleed: 0, stun: 0 },
@@ -250,6 +252,8 @@
     updateMeters(u, dt) {
       const m = this.config.meters, t = this.state.time;
       this.updateEffects(u, dt);
+      if (u.shieldUp > 0) u.shieldUp = Math.max(0, u.shieldUp - dt);
+      if (u.parrying > 0) u.parrying = Math.max(0, u.parrying - dt);
       // Stamina regen, after a short pause following the last spend.
       if (u.stamina < u.maxStamina && t - u.lastSpend >= m.staminaDelay) u.stamina = Math.min(u.maxStamina, u.stamina + m.staminaRegen * dt);
       // knockback
@@ -376,6 +380,8 @@
         u.stuckTime = 0;
       }
 
+      this.maybeRaiseShield(u, foes);
+      this.maybeParry(u, foes);
       if (u.cooldownLeft > 0) return;
       // Range check after this step's movement.
       const gapNow = gapTo(target);
@@ -388,6 +394,63 @@
     }
 
     standing(u) { return u.alive && !(u.down > 0) && !(u.stunned > 0); }
+
+    // Parry: when a foe targeting this unit is about to hit it in melee, pay parryCost
+    // for parryTime s; the next melee hit is caught (see perform).
+    maybeParry(u, foes) {
+      const cfg = this.config, C = Combat(), bk = C.parryOf(u);
+      if (!bk || u.parrying > 0 || !this.standing(u) || u.disarmed > 0 || u.stamina < bk.parryCost) return;
+      for (const f of foes) {
+        if (f.targetId !== u.id || !this.standing(f) || f.cooldownLeft > cfg.ai.shieldTell) continue;
+        const gap = Math.max(0, dist(u, f) - u.radius - f.radius);
+        const atks = ((f.disarmed ? f.fistAttacks : f.attacks) || []).filter((a) => a.kind !== 'ranged');
+        if (!atks.some((a) => gap >= a.min && gap <= a.max)) continue;
+        u.parrying = bk.parryTime;
+        u.stamina = Math.max(0, u.stamina - bk.parryCost);
+        u.lastSpend = this.state.time;
+        this.emit('parryReady', { unit: u });
+        return;
+      }
+    }
+
+    // Stance damage (none while down); true if it knocks the unit down.
+    stanceHit(target, amount) {
+      if (!(amount > 0) || target.down) return false;
+      target.stance = Math.max(0, target.stance - amount);
+      target.lastStanceHit = this.state.time;
+      if (target.stance > 0) return false;
+      target.down = 1;
+      this.stats.knockdowns += 1;
+      return true;
+    }
+
+    // A caught melee hit: no effect on the parrier; the attacker takes parryStance stance damage.
+    parry(u, target) {
+      const cfg = this.config, bk = Combat().parryOf(target);
+      target.parrying = 0;
+      const stance = bk ? bk.parryStance : 0;
+      const down = this.stanceHit(u, stance);
+      this.addText(target, 'parry', '#e8d27a');
+      this.emit('parry', { unit: target, by: u, stance, down });
+    }
+
+    // Raise Shield: when a foe targeting this unit is about to attack it (in range,
+    // ready within shieldTell s), spend stamina for +raiseDr flat DR for raiseTime s or one hit.
+    maybeRaiseShield(u, foes) {
+      const cfg = this.config, C = Combat(), sh = C.shieldOf(u);
+      if (!sh || u.shieldUp > 0 || !this.standing(u) || u.stamina < cfg.meters.shieldStamina) return;
+      for (const f of foes) {
+        if (f.targetId !== u.id || !this.standing(f) || f.cooldownLeft > cfg.ai.shieldTell) continue;
+        const gap = Math.max(0, dist(u, f) - u.radius - f.radius);
+        const atks = (f.disarmed ? f.fistAttacks : f.attacks) || [];
+        if (!atks.some((a) => gap >= a.min && gap <= a.max)) continue;
+        u.shieldUp = sh.raiseTime;
+        u.stamina = Math.max(0, u.stamina - cfg.meters.shieldStamina);
+        u.lastSpend = this.state.time;
+        this.emit('raiseShield', { unit: u });
+        return;
+      }
+    }
 
     // Chest claims: a claim lasts while its unit can act and still walks to that chest.
     validateClaims() {
@@ -627,6 +690,11 @@
       let raw = C.rollRaw(u, atk, c.zone, cfg, this.rng);
       const crit = c.zone === 'torso' && behind && raw > 0;
       if (crit) { raw = Math.round(raw * z.critBehind); this.stats.crits += 1; }
+      if (target.parrying > 0) {
+        // Kicks get through a parry and break it: parryKickStance stance damage to the parrier.
+        if (atk.name === 'kick') { const bk = C.parryOf(target); target.parrying = 0; target.kickedParry = bk ? bk.parryKickStance : 0; }
+        else { this.parry(u, target); return; }
+      }
       this.applyHit(u, target, atk, c.zone, c.side, loc, raw, crit);
 
       // Splash (AoE weapons): others near the impact take a torso hit from the same roll.
@@ -733,6 +801,7 @@
     applyHit(u, target, atk, zone, side, loc, raw, crit, splash = false, pellet = false) {
       const cfg = this.config, C = Combat(), m = cfg.meters, z = cfg.body.zones[zone], t = this.state.time;
       let dmg = C.reduce(raw, target, zone, atk.dtype, cfg);
+      if (target.shieldUp > 0) { target.shieldUp = 0; this.emit('block', { unit: target, by: u }); } // a raised shield takes one hit
       if (target.down && dmg > 0) dmg = Math.round(dmg * cfg.combat.downedDamage);
       const offK = side && side !== cfg.body.weaponSide ? cfg.body.offHand : 1;
       const fx = [];
@@ -745,17 +814,10 @@
       }
 
       // Stance (all hits)
-      const stanceDmg = AI().stanceDamage(u, atk, zone, raw, cfg, target);
-      // No stance damage while down: the unit's stance recovers uninterrupted.
-      if (stanceDmg > 0 && !target.down) {
-        target.stance = Math.max(0, target.stance - stanceDmg);
-        target.lastStanceHit = t;
-        if (target.stance <= 0) {
-          target.down = 1;
-          this.stats.knockdowns += 1;
-          fx.push('down');
-        }
-      }
+      // A kick into a parry breaks it hard: fixed stance damage instead of the usual.
+      const stanceDmg = target.kickedParry ? target.kickedParry : AI().stanceDamage(u, atk, zone, raw, cfg, target);
+      target.kickedParry = 0;
+      if (this.stanceHit(target, stanceDmg)) fx.push('down');
       // Grip (hands/arms)
       if (z.grip && !target.disarmed) {
         target.grip = Math.max(0, target.grip - AI().gripLoss(raw, zone, offK, cfg));

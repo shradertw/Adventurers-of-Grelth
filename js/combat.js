@@ -8,10 +8,10 @@
 //   Range                = weapon reach * (size / baseSize) * attack.range
 //   Attack speed         = (cooldownBase + cooldownWeight * weight / (str + dex * dexWeight)) * attack.speed
 (function (root) {
-  const SLOTS = ['head', 'torso', 'arms', 'hands', 'legs', 'feet'];
+  const SLOTS = ['head', 'torso', 'arms', 'hands', 'legs', 'feet', 'offhand'];
   const DTYPES = ['sharp', 'pierce', 'blunt'];
   const ZONES = ['head', 'torso', 'upperArm', 'forearm', 'hand', 'thigh', 'shin', 'foot'];
-  const DEFAULT_COVERAGE = { head: ['head'], torso: ['torso'], arms: ['forearm', 'upperArm'], hands: ['hand'], legs: ['thigh', 'shin'], feet: ['foot'] };
+  const DEFAULT_COVERAGE = { head: ['head'], torso: ['torso'], arms: ['forearm', 'upperArm'], hands: ['hand'], legs: ['thigh', 'shin'], feet: ['foot'], offhand: ['torso', 'upperArm', 'forearm'] };
 
   const WEAPON_NUM = ['damageBase', 'diceCount', 'diceSides', 'attackValue', 'deflect', 'weight', 'reach', 'aoeRadius'];
   const WEAPON_STR = ['name', 'type'];
@@ -21,8 +21,10 @@
     'projectileSpeed', 'attackTime', 'pellets', 'spread', 'stance', 'weight'];
   const RANGED_STR = ['name', 'type', 'verb', 'dtype', 'projectile'];
   const RANGED_BASE = { name: 'Ranged', type: 'thrown', verb: 'throw', dtype: 'blunt', projectile: 'rock', damageBase: 1, diceCount: 1, diceSides: 2,
-    strScale: 0, attackValue: 3, accuracy: 5, rangeMin: 0, rangeMax: 10, projectileSpeed: 30, attackTime: 1.5, pellets: 1, spread: 0, stance: 0.5, weight: 0 };
-  const ARMOR_NUM = ['drFlat', 'drPct', 'hindrance'];
+    strScale: 0, attackValue: 3, accuracy: 5, rangeMin: 20, rangeMax: 40, projectileSpeed: 60, attackTime: 1.5, pellets: 1, spread: 0, stance: 0.5, weight: 0 };
+  // raiseDr / raiseTime: shields only (off-hand): Raise Shield adds raiseDr flat DR everywhere.
+  // parryTime / parryCost / parryStance / parryKickStance: parrying off-hand items (bucklers).
+  const ARMOR_NUM = ['drFlat', 'drPct', 'hindrance', 'raiseDr', 'raiseTime', 'parryTime', 'parryCost', 'parryStance', 'parryKickStance'];
   const ARMOR_STR = ['name', 'slot', 'material'];
 
   // Used when a unit has no weapon, a missing one, or is disarmed.
@@ -155,10 +157,10 @@
       const [damageMin, damageMax] = Combat.damageRange(def.strength, w);
       const attacks = Combat.attacksFor(def, w, cfg);
       if (rw) {
-        // No shooting inside melee reach (melee weapon's max range, fists if none) or the base minimum.
+        // Min range: the weapon's own minimum, but never inside melee reach (fists if no weapon).
         const ra = Combat.rangedAttack(rw);
         const meleeMax = Math.max(0, ...attacks.filter((x) => x.kind === 'weapon').map((x) => x.max));
-        ra.min = Math.max(ra.min, meleeMax, cfg.combat.rangedMinDistance || 0);
+        ra.min = Math.max(ra.min, meleeMax);
         attacks.push(ra);
       }
       const za = Combat.zoneArmor(armor, cfg);
@@ -243,13 +245,28 @@
     reduce(raw, target, zone, dtype, cfg) {
       if (raw <= 0) return 0;
       const za = target.zoneArmor[zone];
-      return Math.max(cfg.combat.minDamage, Math.round((raw - za.drFlat) * (1 - za[dtype])));
+      return Math.max(cfg.combat.minDamage, Math.round((raw - za.drFlat - Combat.raisedDr(target)) * (1 - za[dtype])));
+    },
+
+    // Extra flat DR from a raised shield (all zones), 0 otherwise.
+    raisedDr(target) {
+      if (!(target.shieldUp > 0)) return 0;
+      const sh = (target.armorData || []).find((p) => p.slot === 'offhand');
+      return sh ? +sh.raiseDr || 0 : 0;
+    },
+    shieldOf(u) {
+      const sh = (u.armorData || []).find((p) => p.slot === 'offhand');
+      return sh && sh.raiseDr > 0 ? sh : null;
+    },
+    parryOf(u) {
+      const sh = (u.armorData || []).find((p) => p.slot === 'offhand');
+      return sh && sh.parryTime > 0 ? sh : null;
     },
 
     // ---- items: sanitize / import / export --------------------------------
     sanitizeItem(o) {
       const kind = o.kind === 'armor' ? 'armor' : 'weapon';
-      const base = kind === 'weapon' ? FISTS : { name: 'Armor', slot: 'torso', material: 'cloth', drFlat: 0, drPct: 0, hindrance: 0 };
+      const base = kind === 'weapon' ? FISTS : { name: 'Armor', slot: 'torso', material: 'cloth', drFlat: 0, drPct: 0, hindrance: 0, raiseDr: 0, raiseTime: 0, parryTime: 0, parryCost: 0, parryStance: 0, parryKickStance: 0 };
       const num = kind === 'weapon' ? WEAPON_NUM : ARMOR_NUM;
       const str = kind === 'weapon' ? WEAPON_STR : ARMOR_STR;
       const t = { kind };
