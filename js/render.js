@@ -274,7 +274,7 @@
       }
       // Bleeding: red droplet overhead (beside the stun dots if both).
       if (u.bleed && u.bleed.stacks > 0) {
-        const dx = x + (u.stunned > 0 ? r + 1.2 : 0), dy = y - r - 4.6;
+        const dx = x + (u.stunned > 0 ? r + 1.2 : 0), dy = y - r - 5.3;
         ctx.fillStyle = '#d42a2a'; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 0.25;
         ctx.beginPath();
         ctx.moveTo(dx, dy - 1.3);
@@ -289,22 +289,26 @@
         ctx.fillStyle = '#ffe066';
         for (let i = 0; i < 3; i++) {
           const a = now + (i * Math.PI * 2) / 3;
-          ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * 0.8, y - r - 3.6 + Math.sin(a) * 0.6, 0.45, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * 0.8, y - r - 4.4 + Math.sin(a) * 0.6, 0.45, 0, Math.PI * 2); ctx.fill();
         }
       }
     }
 
     hpBar(u) {
       const ctx = this.ctx;
-      const w = u.radius * 2.4, h = 1, x = u.x - w / 2, y = u.y - u.radius - 2.6;
+      const w = u.radius * 2.4, h = 1, x = u.x - w / 2, y = u.y - u.radius - 3.1;
       const pct = Math.max(0, u.hp / u.maxHp);
       const st = u.maxStance ? Math.max(0, u.stance / u.maxStance) : 1;
       ctx.fillStyle = 'rgba(0,0,0,0.7)';
-      ctx.fillRect(x - 0.2, y - 0.2, w + 0.4, h + 0.9);
+      ctx.fillRect(x - 0.2, y - 0.2, w + 0.4, h + 1.4);
       ctx.fillStyle = pct > 0.5 ? '#5bd15b' : pct > 0.25 ? '#e0c040' : '#e05050';
       ctx.fillRect(x, y, w * pct, h);
+      // Stamina under health, then stance.
+      const sp = u.maxStamina ? Math.max(0, u.stamina / u.maxStamina) : 1;
+      ctx.fillStyle = '#4fb6e0';
+      ctx.fillRect(x, y + h + 0.1, w * sp, 0.4);
       ctx.fillStyle = u.down > 0 ? '#e05050' : '#d8a24a';
-      ctx.fillRect(x, y + h + 0.1, w * st, 0.4);
+      ctx.fillRect(x, y + h + 0.6, w * st, 0.4);
     }
 
     // Slash: sweeping arc. Thrust: arrow darting forward. Strike: stars at impact.
