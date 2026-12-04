@@ -21,6 +21,7 @@
       this.e.on = on;
       this.e.selected = '';
       this.closeInspector();
+      if (on && app.inspect) app.inspect.close();
       this.canvas.classList.toggle('editing', on);
       if (on) {
         app.respawn(false);           // units back on their spawn points

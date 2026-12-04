@@ -46,6 +46,7 @@ Live on GitHub Pages from `main`.
 - Zoom with the mouse wheel or a pinch (0.5×–4×); the **1×** button resets. Zoom is saved.
 
 ## Combat
+- **Inspect:** tap a unit for a mini card (bottom on phones, top-right on screens 760 px and wider): name, status, HP / Stamina / Stance bars, weapons with damage. Its range circles show even with Ranges off. Tap empty floor or × to close. Off in Edit Mode.
 - **Range circles** (Settings → View → Ranges, on by default): a thin line at the unit's current melee max range and a shaded band from ranged min to max, both measured from the body's edge (radius + range).
 - **Stamina:** 100 for every unit. Every attack (melee, shove, kick, ranged) costs 10; a unit without 10 waits (`winded`). Regenerates 20/s starting 0.5 s after the last attack. Bar under health (blue), above stance. `CONFIG.meters.staminaMax / attackStamina / staminaRegen / staminaDelay`.
 - Units have no body collision: they overlap and walk straight through each other. Only abilities (shove, kick) push. Bodies still block projectiles.
