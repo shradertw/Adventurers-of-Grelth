@@ -236,6 +236,11 @@
       for (const u of this.units) if (u.alive) this.think(u, dt);
       this.updateProjectiles(dt);
       this.updateFloor(dt);
+      // Observed velocity (for leading shots).
+      for (const u of this.units) {
+        if (u.px !== undefined && dt > 0) { u.velX = (u.x - u.px) / dt; u.velY = (u.y - u.py) / dt; }
+        u.px = u.x; u.py = u.y;
+      }
       this.checkEnd();
     }
 
@@ -556,7 +561,12 @@
       u.lunge = cfg.fx.lungeTime;
       u.lungeDx = Math.cos(ang); u.lungeDy = Math.sin(ang);
       const loc = (c.side ? c.side + c.zone[0].toUpperCase() + c.zone.slice(1) : c.zone);
-      if (atk.kind === 'ranged') { this.fire(u, target, c, ang, loc); return; }
+      if (atk.kind === 'ranged') {
+        // Smart shooters (Intelligence above leadInt) aim where the target is going.
+        const aim = (+u.intelligence || 0) > cfg.combat.leadInt ? Game.leadAngle(u, target, atk.speed) : ang;
+        this.fire(u, target, c, aim, loc);
+        return;
+      }
 
       const behind = AI().isBehind(u, target, cfg);
       const X = Exp(), xg = cfg.experience ? cfg.experience.gain : null;
@@ -760,6 +770,25 @@
       if (dmg > 0) this.applyDamage(u, target, dmg);
       else { target.hitFlash = cfg.fx.hitFlashTime; this.addText(target, atk.name, '#ddd'); }
       for (const e of fx) this.emit(e, { unit: target, by: u });
+    }
+
+    // Angle to the intercept point of a target moving at its observed velocity,
+    // for a projectile of speed s. Falls back to the target's current position.
+    static leadAngle(u, t, s) {
+      const rx = t.x - u.x, ry = t.y - u.y, vx = t.velX || 0, vy = t.velY || 0;
+      const a = vx * vx + vy * vy - s * s, b = 2 * (rx * vx + ry * vy), c = rx * rx + ry * ry;
+      let time = -1;
+      if (Math.abs(a) < 1e-9) time = b < 0 ? -c / b : -1;
+      else {
+        const disc = b * b - 4 * a * c;
+        if (disc >= 0) {
+          const q = Math.sqrt(disc), t1 = (-b - q) / (2 * a), t2 = (-b + q) / (2 * a);
+          time = Math.min(...[t1, t2].filter((x) => x > 0), Infinity);
+          if (!isFinite(time)) time = -1;
+        }
+      }
+      if (time <= 0) return Math.atan2(ry, rx);
+      return Math.atan2(ry + vy * time, rx + vx * time);
     }
 
     // Add to a hidden build-up meter; true (and empty it) when it fills.

@@ -199,6 +199,7 @@
       aimError: 20,          // max aim error (degrees) at 0 accuracy; accuracy = weapon accuracy + finesse
       aimRef: 6,             // error = aimError * aimRef / (aimRef + accuracy), triangular within ±error
       accuracyHit: 0.5,      // accuracy added to a ranged attack value, per point
+      leadInt: 8,            // Intelligence above this: ranged shots lead moving targets
       projectileOvershoot: 1.3, // projectiles fly this x max range before vanishing
       downedDamage: 2.0,    // damage multiplier vs a downed unit
       downedDefense: 0.2,   // defense multiplier while downed
