@@ -7,6 +7,7 @@
   const DEFAULT_SETTINGS = {
     autoRestart: false,
     autoRestartDelay: 3,
+    showRanges: true,
     menuOpen: false,
     lastTab: 'player-party',
   };
@@ -195,6 +196,7 @@
 
   app.renderer = new G.Renderer(document.getElementById('room'), game);
   app.renderer.edit = app.edit;
+  app.renderer.settings = app.settings;
   app.camera = new G.Camera(app);
   app.renderer.camera = app.camera;
   app.renderer.resize();
