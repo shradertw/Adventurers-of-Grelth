@@ -206,6 +206,8 @@
   app.statsUI = new G.StatsUI(app);
   app.debug = new G.Debug(app);
   app.editMode = new G.EditMode(app);
+  app.inspect = new G.Inspect(app);
+  app.renderer.inspect = app.inspect;
   G.app = app; // handy from the browser console
 
   // ---- log + stats hooks --------------------------------------------------
@@ -317,6 +319,7 @@
     app.ui.updateCountdown();
     uiTime += realDt;
     if (uiTime >= 0.2) { uiTime = 0; app.ui.refresh(false); }
+    app.inspect.update();
 
     requestAnimationFrame(frame);
   }

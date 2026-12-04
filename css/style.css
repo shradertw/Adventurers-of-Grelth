@@ -339,3 +339,36 @@ details.totals { margin-top: 12px; }
 .focus-row { display: flex; align-items: center; gap: 6px; margin: 8px 0 4px; font-size: 13px; }
 .focus-row select { width: auto; font-size: 13px; padding: 3px 5px; }
 .version { margin-top: 18px; font-size: 12px; }
+
+/* ---- inspect: mini unit card ---- */
+.unit-card {
+  position: fixed;
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  right: calc(12px + var(--safe-r));
+  bottom: calc(66px + var(--safe-b));
+  max-width: 420px;
+  margin: 0 auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  z-index: 26;
+  box-shadow: 0 6px 24px rgba(0,0,0,0.5);
+  font-size: 13px;
+}
+@media (min-width: 760px) {
+  .unit-card { left: auto; right: calc(12px + var(--safe-r)); top: 12px; bottom: auto; width: 250px; margin: 0; }
+}
+.uc-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.uc-head .muted { font-size: 12px; }
+.uc-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.uc-x { margin-left: auto; background: none; border: 0; color: var(--muted, #aaa); font-size: 18px; line-height: 1; padding: 0 4px; cursor: pointer; }
+.uc-row { display: grid; grid-template-columns: 48px 1fr 64px; align-items: center; gap: 6px; margin: 3px 0; }
+.uc-label { color: #bba98c; font-size: 12px; }
+.uc-val { text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; }
+.uc-bar { height: 7px; background: rgba(0,0,0,0.5); border-radius: 3px; overflow: hidden; }
+.uc-bar i { display: block; height: 100%; width: 0; }
+.uc-bar .hp { background: #5bd15b; }
+.uc-bar .sta { background: #4fb6e0; }
+.uc-bar .stance { background: #d8a24a; }
+.uc-gear { margin-top: 6px; display: grid; gap: 2px; color: #e8dcc6; }

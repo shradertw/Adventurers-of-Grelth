@@ -147,7 +147,15 @@
 
       // Dead units first, then living on top
       const units = [...game.units].sort((a, b) => a.alive - b.alive);
-      if (!this.settings || this.settings.showRanges !== false) for (const u of units) if (u.alive) this.ranges(u);
+      const sel = this.inspect && this.inspect.unit();
+      const all = !this.settings || this.settings.showRanges !== false;
+      for (const u of units) if (u.alive && (all || u === sel)) this.ranges(u);
+      // Inspected unit: highlight ring
+      if (sel) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 0.35; ctx.setLineDash([1.2, 0.8]);
+        ctx.beginPath(); ctx.arc(sel.x, sel.y, sel.radius + 1.2, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+      }
       for (const u of units) this.unit(u);
       for (const u of units) if (u.alive) this.hpBar(u);
 
