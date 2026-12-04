@@ -3,7 +3,7 @@
 (function (root) {
   const CONFIG = {
     room: {
-      size: 100,            // world units; the room is size x size
+      size: 100,            // feet (1 world unit = 1 ft); the room is size x size
       wallThickness: 2,
     },
 
@@ -199,8 +199,8 @@
       aimError: 20,          // max aim error (degrees) at 0 accuracy; accuracy = weapon accuracy + finesse
       aimRef: 6,             // error = aimError * aimRef / (aimRef + accuracy), triangular within ±error
       accuracyHit: 0.5,      // accuracy added to a ranged attack value, per point
-      leadInt: 8,
-      rangedMinDistance: 20,  // no ranged attacks closer than this (20 = 10 ft); also >= melee reach            // Intelligence above this: ranged shots lead moving targets
+      leadInt: 8,             // Intelligence above this: ranged shots lead moving targets
+      rangedMinDistance: 20,  // ft; no ranged attacks closer than this (also >= melee reach)
       projectileOvershoot: 1.3, // projectiles fly this x max range before vanishing
       downedDamage: 2.0,    // damage multiplier vs a downed unit
       downedDefense: 0.2,   // defense multiplier while downed
@@ -282,9 +282,9 @@
       value: { damage: 1, grip: 0.25, stance: 0.35, stun: 0.15, slow: 40, bleed: 1, weaken: 40, space: 12 },
       backoffSpeed: 0.75,      // x move speed when stepping back to preferred range
       stopFraction: 0.9,      // units stop closing at the farther of stopFraction x max range...
-      stopMargin: 2,          // ...and max range - stopMargin (world units; 2 = 1 ft)
+      stopMargin: 1,          // ...and max range - stopMargin (ft)
       rangedPreference: 1.0,  // hold and shoot if ranged DPS >= melee DPS x this; else advance to melee
-      kiteMargin: 6,          // back off to ranged minimum + this (3 ft), not just to the line
+      kiteMargin: 6,          // ft; back off to ranged minimum + this, not just to the line
       modeHold: 1,            // seconds a ranged-vs-melee choice is kept
       kiteStuckTime: 1,       // backing off to ranged distance but blocked this long...
       kiteBlockTime: 3,       // ...fight in melee this long before trying again
@@ -315,7 +315,7 @@
       },
     },
 
-    // Chests: size in world units; the opener opens one on touch (within touchPad) once enemy units are dead.
+    // Chests: size in ft; the opener opens one on touch (within touchPad) once enemy units are dead.
     // Items fly out in an arc and land nearby; friendly units grab them from grabRange and pull them in.
     loot: {
       chestWidth: 6,

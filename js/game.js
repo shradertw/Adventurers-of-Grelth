@@ -335,7 +335,7 @@
       if (!wantRanged || gap <= (primary ? primary.max : 0) || u.kiteBlock > 0 || gap >= rAtk.min + ai.kiteMargin) u.kiting = false;
       else if (gap < rAtk.min) u.kiting = true;
       // Close to the stop distance: the farther of stopFraction x max range and max range
-      // minus stopMargin (1 ft). Attacks start as soon as the foe is within max range.
+      // minus stopMargin. Attacks start as soon as the foe is within max range.
       const stopGap = Math.max(band.max * ai.stopFraction, band.max - ai.stopMargin);
       if (u.kiting) {
         u.action = 'backing';

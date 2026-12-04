@@ -40,14 +40,15 @@ Live on GitHub Pages from `main`.
 - Colors and prefixes: `CONFIG.rarity`.
 
 ## Camera
-- At zoom 1, 100 world units fit the screen's shorter side (`CONFIG.camera.fitUnits`).
+- Distances are in feet (1 world unit = 1 ft); the room is 100 × 100 ft.
+- At zoom 1, 100 ft fit the screen's shorter side (`CONFIG.camera.fitUnits`).
 - If the room fits on screen at the current zoom, the camera centers on it; otherwise it glides to the center of the standing heroes (all heroes if none are standing).
 - Zoom with the mouse wheel or a pinch (0.5×–4×); the **1×** button resets. Zoom is saved.
 
 ## Combat
 - **Stamina:** 100 for every unit. Every attack (melee, shove, kick, ranged) costs 10; a unit without 10 waits (`winded`). Regenerates 20/s starting 0.5 s after the last attack. Bar under health (blue), above stance. `CONFIG.meters.staminaMax / attackStamina / staminaRegen / staminaDelay`.
 - Units have no body collision: they overlap and walk straight through each other. Only abilities (shove, kick) push. Bodies still block projectiles.
-- Units attack once a foe is within max range, and keep closing to the farther of 90% of max range and max range − 1 ft (`CONFIG.ai.stopFraction / stopMargin`; 1 ft = 2 world units).
+- Units attack once a foe is within max range, and keep closing to the farther of 90% of max range and max range − 1 ft (`CONFIG.ai.stopFraction / stopMargin`).
 Each attack targets one of 14 body locations (head, torso, left/right hand, forearm, upper arm, thigh, shin, foot).
 
 | | Formula |
@@ -102,7 +103,7 @@ Units carry a **melee** weapon (`weapon`) and a **ranged** weapon (`ranged`). De
   - Aim error: each shot leaves within ±`aimError × aimRef / (aimRef + accuracy)` degrees of the target (20° at 0; Adventurer with Bow 6.3°), triangular so most land near center. Blunderbuss pellets fan out around the aimed line. Off-line shots go wide or hit whoever is in the way.
   - Hit roll: +0.5 attack value per accuracy point (`accuracyHit`).
   - The AI counts the chance of staying on line when it weighs a shot.
-- **Minimum range:** no ranged attacks closer than 20 units (10 ft; `CONFIG.combat.rangedMinDistance`) or inside the unit's melee reach, whichever is farther. Too close with ranged the better option: the unit backs off to the minimum + 3 ft (`CONFIG.ai.kiteMargin`), shooting whenever it can; if blocked for 1 s (cornered), it fights in melee for 3 s first (`CONFIG.ai.kiteStuckTime / kiteBlockTime`). With melee as strong or the foe in melee reach, it closes and fights. The ranged-or-melee choice is held for 1 s (`CONFIG.ai.modeHold`).
+- **Minimum range:** no ranged attacks closer than 20 ft (`CONFIG.combat.rangedMinDistance`) or inside the unit's melee reach, whichever is farther. Too close with ranged the better option: the unit backs off to the minimum + 6 ft (`CONFIG.ai.kiteMargin`), shooting whenever it can; if blocked for 1 s (cornered), it fights in melee for 3 s first (`CONFIG.ai.kiteStuckTime / kiteBlockTime`). With melee as strong or the foe in melee reach, it closes and fights. The ranged-or-melee choice is held for 1 s (`CONFIG.ai.modeHold`).
 - **Leading:** units with Intelligence above 8 (`CONFIG.combat.leadInt`) aim where a moving target will be when the shot arrives, from its observed velocity and the projectile's speed. Others aim at where it is now.
 - Projectiles fly at the target's position when fired. The first **enemy** on the path rolls to dodge (allies are passed through); defense × (1 + 0.5 × seconds of flight). A dodged shot keeps flying. A target that moves off the line isn't hit.
 - A unit holds at ~90% of its max range and shoots if its ranged DPS ≥ its melee DPS; otherwise it advances to melee and fires on the way whenever ranged is ready and in reach. Inside the minimum range it fights in melee.
