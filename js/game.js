@@ -353,7 +353,9 @@
       }
 
       if (u.cooldownLeft > 0) return;
-      const available = attacks.filter((a) => gap >= a.min && gap <= a.max);
+      // Range check after this step's movement.
+      const gapNow = gapTo(target);
+      const available = attacks.filter((a) => gapNow >= a.min && gapNow <= a.max);
       if (!available.length) return;
       // Every attack costs stamina; without enough, wait for it to recover.
       if (u.stamina < this.config.meters.attackStamina) { u.action = 'winded'; return; }

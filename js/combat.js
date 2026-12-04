@@ -154,7 +154,13 @@
       const hindrance = +armor.reduce((s, p) => s + (+p.hindrance || 0), 0).toFixed(3);
       const [damageMin, damageMax] = Combat.damageRange(def.strength, w);
       const attacks = Combat.attacksFor(def, w, cfg);
-      if (rw) attacks.push(Combat.rangedAttack(rw));
+      if (rw) {
+        // No shooting inside melee reach: min range = the melee weapon's max range (fists if none).
+        const ra = Combat.rangedAttack(rw);
+        const meleeMax = Math.max(0, ...attacks.filter((x) => x.kind === 'weapon').map((x) => x.max));
+        ra.min = Math.max(ra.min, meleeMax);
+        attacks.push(ra);
+      }
       const za = Combat.zoneArmor(armor, cfg);
       const main = attacks.find((a) => a.kind === 'weapon') || attacks[0];
       return {
