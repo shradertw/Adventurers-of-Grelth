@@ -318,9 +318,25 @@
       const rAtk = u.disarmed ? null : attacks.find((a) => a.kind === 'ranged');
       // Hold at range only if shooting out-damages the main melee attack; otherwise
       // advance (still firing whenever the ranged attack is ready and in reach).
-      const shooting = !!rAtk && gap >= rAtk.min && this.rangedBetter(u, target, rAtk, primary);
+      const wantRanged = !!rAtk && this.rangedBetter(u, target, rAtk, primary);
+      const shooting = wantRanged && gap >= rAtk.min;
       const band = shooting ? rAtk : primary;
       u.wantsSpace = !shooting && primary.min > 0 && gap < primary.min;
+      // Too close to shoot but outside melee reach, and ranged is better: back off to
+      // the ranged minimum. If that fails (cornered), fight in melee for a while.
+      if (u.kiteBlock > 0) u.kiteBlock -= dt;
+      if (wantRanged && gap < rAtk.min && gap > primary.max && !(u.kiteBlock > 0)) {
+        u.action = 'backing';
+        u.stuckTime = 0;
+        const want = Math.min(speed, rAtk.min - gap + 0.01), x0 = u.x, y0 = u.y;
+        u.x -= dx * want;
+        u.y -= dy * want;
+        this.clampToRoom(u);
+        const moved = Math.hypot(u.x - x0, u.y - y0);
+        u.kiteStuck = moved < want * 0.5 ? (u.kiteStuck || 0) + dt : 0;
+        if (u.kiteStuck > ai.kiteStuckTime) { u.kiteBlock = ai.kiteBlockTime; u.kiteStuck = 0; }
+        return;
+      }
       // Close to the stop distance: the farther of stopFraction x max range and max range
       // minus stopMargin (1 ft). Attacks start as soon as the foe is within max range.
       const stopGap = Math.max(band.max * ai.stopFraction, band.max - ai.stopMargin);
