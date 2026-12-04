@@ -21,7 +21,7 @@
     // sprite: path to an image file; leave empty to draw the shape instead.
     unitTemplates: {
       adventurer: {
-        name: 'Adventurer', team: 'friendly', cost: 3,
+        name: 'Adventurer', cost: 3,
         maxHp: 100, strength: 5, dexterity: 6, finesse: 6, dodge: 8, agility: 10, intelligence: 5, endurance: 5, constitution: 5, moveSpeed: 18, radius: 4,
         shape: 'circle', color: '#4fa3ff', sprite: '',
         weapon: 'short-sword', ranged: 'bow',
@@ -32,7 +32,7 @@
         tendencies: { head: 1, torso: 1, arms: 1, hands: 1, legs: 1, feet: 1, slash: 1, thrust: 1, strike: 1, shove: 1, kick: 1 },
       },
       rat: {
-        name: 'Rat', team: 'enemy', cost: 1,
+        name: 'Rat', cost: 1,
         maxHp: 10, strength: 0, dexterity: 4, finesse: 2, endurance: 2, agility: 10, intelligence: 1, constitution: 2, dodge: 3, moveSpeed: 22, radius: 2,
         shape: 'circle', color: '#8a6a4a', sprite: '',
         weapon: 'teeth',
@@ -43,7 +43,7 @@
         tendencies: { head: 0.5, torso: 0.8, arms: 1, hands: 1.2, legs: 1.4, feet: 1.4, slash: 1, thrust: 1, strike: 1, shove: 0.2, kick: 0.2 },
       },
       imp: {
-        name: 'Imp', team: 'enemy', cost: 5,
+        name: 'Imp', cost: 5,
         maxHp: 18, strength: 1, dexterity: 7, finesse: 5, dodge: 10, agility: 10, intelligence: 3, endurance: 3, constitution: 3, moveSpeed: 26, radius: 2.5,
         shape: 'square', color: '#c86be0', sprite: '',
         weapon: 'claws', ranged: 'rock',
@@ -54,7 +54,7 @@
         tendencies: { head: 0.6, torso: 0.9, arms: 1.1, hands: 1.3, legs: 1.3, feet: 1, slash: 1, thrust: 1, strike: 1, shove: 0.4, kick: 0.6 },
       },
       grunt: {
-        name: 'Grunt', team: 'enemy', cost: 10,
+        name: 'Grunt', cost: 10,
         maxHp: 115, strength: 7, dexterity: 6, finesse: 4, dodge: 7, agility: 10, intelligence: 3, endurance: 6, constitution: 6, moveSpeed: 14, radius: 4,
         shape: 'square', color: '#e05555', sprite: '',
         weapon: 'hand-axe', ranged: 'javelin',
@@ -65,7 +65,7 @@
         tendencies: { head: 1.1, torso: 1.2, arms: 1, hands: 0.8, legs: 1, feet: 0.9, slash: 1, thrust: 1, strike: 1, shove: 1, kick: 1 },
       },
       ogre: {
-        name: 'Ogre', team: 'enemy', cost: 20,
+        name: 'Ogre', cost: 20,
         maxHp: 150, strength: 13, dexterity: 2, finesse: 1, dodge: 2, agility: 10, intelligence: 1, endurance: 8, constitution: 8, moveSpeed: 8, radius: 6,
         shape: 'square', color: '#7a9a3a', sprite: '',
         weapon: 'log',

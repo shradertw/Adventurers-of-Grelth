@@ -125,9 +125,7 @@
         h('h3', {}, 'Templates'),
         h('button', { class: 'btn small', onclick: () => this.openImport() }, 'Import'),
       ));
-      for (const [id, t] of Object.entries(this.templates)) {
-        if (t.team === team) host.append(this.buildTemplate(id, t));
-      }
+      for (const [id, t] of Object.entries(this.templates)) host.append(this.buildTemplate(id, t));
       document.getElementById('tab-body').scrollTop = scroll;
     }
 
@@ -142,7 +140,7 @@
       const input = h('input', { type: 'number', min: 0, step: 1, value: enc.allowance });
       const set = (v) => { enc.allowance = Math.max(0, Math.round(v) || 0); input.value = enc.allowance; this.changed(); };
       input.addEventListener('change', () => set(+input.value));
-      const pool = Object.entries(this.templates).filter(([, t]) => t.team === 'enemy');
+      const pool = Object.entries(this.templates);
       return h('div', {},
         h('h3', {}, enc.name),
         h('div', { class: 'row stepper-row' }, 'Power ',
@@ -228,7 +226,7 @@
     }
 
     buildAdd() {
-      const opts = Object.entries(this.templates).filter(([, t]) => t.team === this.team);
+      const opts = Object.entries(this.templates);
       const sel = h('select', {}, opts.map(([id, t]) => h('option', { value: id }, `${t.name} (${t.cost})`)));
       return h('div', { class: 'row add-row' }, sel,
         h('button', { class: 'btn small', onclick: () => this.addMember(sel.value) }, 'Add'));
@@ -249,7 +247,7 @@
         this.rebuild();
       });
       const actions = h('div', { class: 'ed-actions' },
-        t.team === this.team ? h('button', { class: 'btn small', onclick: () => this.addMember(id) }, 'Add') : null,
+        h('button', { class: 'btn small', onclick: () => this.addMember(id) }, 'Add'),
         h('button', { class: 'btn small', onclick: () => this.exportDef(t, id) }, 'Export'),
         base
           ? (modified ? h('button', { class: 'btn small', onclick: () => { this.app.data.templates[id] = Party.clone(base); this.changed(); this.build(); } }, 'Reset') : null)
@@ -393,7 +391,7 @@
       const T = this.app.data.templates;
       const def = Party.resolve(m, T);
       const id = Party.uniqueId(def.name, T);
-      T[id] = Object.assign(Party.sanitize(def, this.team), { team: this.team, custom: true });
+      T[id] = Object.assign(Party.sanitize(def, this.team), { custom: true });
       m.template = id;
       m.overrides = {};
       this.changed();

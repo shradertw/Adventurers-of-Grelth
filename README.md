@@ -3,6 +3,8 @@ An autobattler idle game inpired by Clickpocalypse 2.
 
 
 **Version:** shown at the bottom of Settings. Set in `js/version.js` (semantic, bumped every PR) and as `?v=` on the script/stylesheet tags in `index.html` so browsers fetch fresh files.
+
+**Sides:** templates have no side. A unit is friendly or enemy by the party it's in; Edit Party lists every template for both parties, and the enemy roll uses the location's encounter pool.
 ## Run
 Open `index.html` in a browser. No build step or dependencies.
 Live on GitHub Pages from `main`.
@@ -168,7 +170,7 @@ Saves store only fields changed from the base templates/items (data version 3), 
 Unit (embeds the items it uses):
 ```json
 { "format": "grelth-unit", "version": 2, "id": "grunt",
-  "name": "Grunt", "team": "enemy", "shape": "square", "color": "#e05555", "sprite": "", "weapon": "hand-axe",
+  "name": "Grunt", "shape": "square", "color": "#e05555", "sprite": "", "weapon": "hand-axe",
   "cost": 3, "maxHp": 100, "strength": 7, "dexterity": 6, "dodge": 7, "moveSpeed": 14, "radius": 4,
   "armor": { "head": "", "torso": "leather-torso", "hands": "", "legs": "leather-pants", "feet": "leather-boots" },
   "items": { "hand-axe": { "kind": "weapon", "...": "..." } } }
