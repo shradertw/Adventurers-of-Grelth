@@ -155,10 +155,10 @@
       const [damageMin, damageMax] = Combat.damageRange(def.strength, w);
       const attacks = Combat.attacksFor(def, w, cfg);
       if (rw) {
-        // No shooting inside melee reach: min range = the melee weapon's max range (fists if none).
+        // No shooting inside melee reach (melee weapon's max range, fists if none) or the base minimum.
         const ra = Combat.rangedAttack(rw);
         const meleeMax = Math.max(0, ...attacks.filter((x) => x.kind === 'weapon').map((x) => x.max));
-        ra.min = Math.max(ra.min, meleeMax);
+        ra.min = Math.max(ra.min, meleeMax, cfg.combat.rangedMinDistance || 0);
         attacks.push(ra);
       }
       const za = Combat.zoneArmor(armor, cfg);
