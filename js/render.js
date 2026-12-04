@@ -147,6 +147,7 @@
 
       // Dead units first, then living on top
       const units = [...game.units].sort((a, b) => a.alive - b.alive);
+      if (!this.settings || this.settings.showRanges !== false) for (const u of units) if (u.alive) this.ranges(u);
       for (const u of units) this.unit(u);
       for (const u of units) if (u.alive) this.hpBar(u);
 
@@ -293,6 +294,29 @@
           const a = now + (i * Math.PI * 2) / 3;
           ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * 0.8, y - r * 0.3 - 1 + Math.sin(a) * 0.6, 0.45, 0, Math.PI * 2); ctx.fill();
         }
+      }
+    }
+
+    // Reach circles (radius + range, so a foe whose edge touches the line is in range):
+    // thin line = current melee max; band = ranged min..max.
+    ranges(u) {
+      const ctx = this.ctx, col = u.team === 'friendly' ? '79,163,255' : '224,85,85';
+      const atks = u.disarmed ? u.fistAttacks : u.attacks;
+      const melee = Math.max(0, ...(atks || []).filter((a) => a.kind === 'weapon').map((a) => a.max));
+      const r = u.radius;
+      ctx.lineWidth = 0.25;
+      ctx.strokeStyle = `rgba(${col},0.55)`;
+      ctx.beginPath(); ctx.arc(u.x, u.y, r + melee, 0, Math.PI * 2); ctx.stroke();
+      const ra = !u.disarmed && (u.attacks || []).find((a) => a.kind === 'ranged');
+      if (ra) {
+        ctx.fillStyle = `rgba(${col},0.07)`;
+        ctx.beginPath();
+        ctx.arc(u.x, u.y, r + ra.max, 0, Math.PI * 2);
+        ctx.arc(u.x, u.y, r + ra.min, 0, Math.PI * 2, true);
+        ctx.fill('evenodd');
+        ctx.strokeStyle = `rgba(${col},0.3)`;
+        ctx.beginPath(); ctx.arc(u.x, u.y, r + ra.min, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(u.x, u.y, r + ra.max, 0, Math.PI * 2); ctx.stroke();
       }
     }
 
