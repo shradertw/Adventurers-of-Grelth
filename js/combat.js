@@ -23,8 +23,8 @@
   const RANGED_BASE = { name: 'Ranged', type: 'thrown', verb: 'throw', dtype: 'blunt', projectile: 'rock', damageBase: 1, diceCount: 1, diceSides: 2,
     strScale: 0, attackValue: 3, accuracy: 5, rangeMin: 20, rangeMax: 40, projectileSpeed: 60, attackTime: 1.5, pellets: 1, spread: 0, stance: 0.5, weight: 0 };
   // raiseDr / raiseTime: shields only (off-hand): Raise Shield adds raiseDr flat DR everywhere.
-  // parryTime / parryCost / parryRefund: parrying off-hand items (bucklers).
-  const ARMOR_NUM = ['drFlat', 'drPct', 'hindrance', 'raiseDr', 'raiseTime', 'parryTime', 'parryCost', 'parryRefund'];
+  // parryTime / parryCost / parryStance / parryKickStance: parrying off-hand items (bucklers).
+  const ARMOR_NUM = ['drFlat', 'drPct', 'hindrance', 'raiseDr', 'raiseTime', 'parryTime', 'parryCost', 'parryStance', 'parryKickStance'];
   const ARMOR_STR = ['name', 'slot', 'material'];
 
   // Used when a unit has no weapon, a missing one, or is disarmed.
@@ -266,7 +266,7 @@
     // ---- items: sanitize / import / export --------------------------------
     sanitizeItem(o) {
       const kind = o.kind === 'armor' ? 'armor' : 'weapon';
-      const base = kind === 'weapon' ? FISTS : { name: 'Armor', slot: 'torso', material: 'cloth', drFlat: 0, drPct: 0, hindrance: 0, raiseDr: 0, raiseTime: 0, parryTime: 0, parryCost: 0, parryRefund: 0 };
+      const base = kind === 'weapon' ? FISTS : { name: 'Armor', slot: 'torso', material: 'cloth', drFlat: 0, drPct: 0, hindrance: 0, raiseDr: 0, raiseTime: 0, parryTime: 0, parryCost: 0, parryStance: 0, parryKickStance: 0 };
       const num = kind === 'weapon' ? WEAPON_NUM : ARMOR_NUM;
       const str = kind === 'weapon' ? WEAPON_STR : ARMOR_STR;
       const t = { kind };

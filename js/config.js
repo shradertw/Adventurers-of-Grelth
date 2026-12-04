@@ -193,8 +193,9 @@
       'plate-greaves': { kind: 'armor', name: 'Plate Greaves', slot: 'legs', material: 'plate', coverage: ['thigh', 'shin'], drFlat: 4, drPct: 0.3, resist: { sharp: 0.1, pierce: 0.1, blunt: 0 }, hindrance: 2.4 },
       'plate-sabatons': { kind: 'armor', name: 'Plate Sabatons', slot: 'feet', material: 'plate', coverage: ['foot'], drFlat: 2, drPct: 0.25, resist: { sharp: 0.1, pierce: 0.1, blunt: 0 }, hindrance: 1 },
       // Shield: off-hand armor. Passive DR on torso and arms; Raise Shield adds raiseDr everywhere for raiseTime s or one hit.
-      // Buckler: off-hand, small arm DR. Parry: catch the next melee hit within parryTime s, take nothing, riposte.
-      buckler: { kind: 'armor', name: 'Buckler', slot: 'offhand', material: 'wood', coverage: ['upperArm', 'forearm'], drFlat: 1, drPct: 0, resist: { sharp: 0, pierce: 0, blunt: 0 }, hindrance: 0.3, parryTime: 0.5, parryCost: 30, parryRefund: 20 },
+      // Buckler: off-hand, small arm DR. Parry: catch the next melee hit within parryTime s; the attacker
+      // takes parryStance stance damage. A kick breaks the parry: parryKickStance to the parrier.
+      buckler: { kind: 'armor', name: 'Buckler', slot: 'offhand', material: 'wood', coverage: ['upperArm', 'forearm'], drFlat: 1, drPct: 0, resist: { sharp: 0, pierce: 0, blunt: 0 }, hindrance: 0.3, parryTime: 0.5, parryCost: 30, parryStance: 50, parryKickStance: 70 },
       'round-shield': { kind: 'armor', name: 'Round Shield', slot: 'offhand', material: 'wood', coverage: ['torso', 'upperArm', 'forearm'], drFlat: 2, drPct: 0, resist: { sharp: 0, pierce: 0, blunt: 0 }, hindrance: 0.8, raiseDr: 100, raiseTime: 1 },
     },
 

@@ -255,7 +255,7 @@
       case 'regrip': log(`${d.unit.name} regrips`); break;
       case 'stun': log(`${d.unit.name} is stunned`, 'status'); break;
       case 'block': log(`${d.unit.name} blocks`, 'status'); break;
-      case 'parry': log(`${d.unit.name} parries ${d.by.name} · ${d.damage}`, 'status'); break;
+      case 'parry': log(`${d.unit.name} parries ${d.by.name}${d.down ? ' · down' : ''}`, 'status'); break;
       case 'slow': log(`${d.unit.name} is slowed`, 'status'); break;
       case 'bleed': log(`${d.unit.name} is bleeding`, 'status'); break;
       case 'concussed': log(`${d.unit.name} is concussed`, 'status'); break;

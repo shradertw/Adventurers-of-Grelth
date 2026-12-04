@@ -60,7 +60,7 @@ Live on GitHub Pages from `main`.
 
 - All are in the default enemy pool. With the default 10 Power allowance, only those costing 10 or less roll.
 - **Shields** go in the Off-hand armor slot. Passive flat DR on torso and arms. **Raise Shield**: when a foe targeting the unit is about to attack it (within `ai.shieldTell` s), spend 10 Stamina for +100 flat DR on every zone for 1 s or until the next hit lands (`raiseDr`, `raiseTime` on the shield).
-- **Bucklers** (off-hand): +1 flat DR on arms. **Parry** instead of Raise Shield: when a foe targeting the unit is about to hit it in melee, spend 30 Stamina; the next melee hit within 0.5 s is caught (no damage, stance, grip or build-up), refunds 20 Stamina, and strikes back for the hit's raw damage + a main-hand roll through the attacker's torso armor. Ranged hits aren't parried. (`parryTime`, `parryCost`, `parryRefund` on the item.)
+- **Bucklers** (off-hand): +1 flat DR on arms. **Parry** instead of Raise Shield: when a foe targeting the unit is about to hit it in melee, spend 30 Stamina; the next melee hit within 0.5 s is caught (no damage, stance, grip or build-up) and the attacker takes 50 stance damage. A kick isn't caught: it breaks the parry and deals 70 stance damage to the parrier. Ranged hits aren't parried. (`parryTime`, `parryCost`, `parryStance`, `parryKickStance` on the item.)
 - Armor sets: Cloth (hood, shirt, sleeves, wraps, pants, shoes), Mail (coif, hauberk, sleeves, gloves, chausses, boots), Plate (helm, cuirass, vambraces, gauntlets, greaves, sabatons). Heavier sets have more DR and more hindrance (less dodge).
 
 ## Combat

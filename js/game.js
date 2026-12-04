@@ -413,19 +413,25 @@
       }
     }
 
-    // A caught melee hit: no effect on the parrier, who regains parryRefund stamina and
-    // strikes back for the hit's raw damage + a main-hand roll, through the attacker's torso armor.
-    parry(u, target, atk, raw) {
-      const cfg = this.config, C = Combat(), bk = C.parryOf(target);
+    // Stance damage (none while down); true if it knocks the unit down.
+    stanceHit(target, amount) {
+      if (!(amount > 0) || target.down) return false;
+      target.stance = Math.max(0, target.stance - amount);
+      target.lastStanceHit = this.state.time;
+      if (target.stance > 0) return false;
+      target.down = 1;
+      this.stats.knockdowns += 1;
+      return true;
+    }
+
+    // A caught melee hit: no effect on the parrier; the attacker takes parryStance stance damage.
+    parry(u, target) {
+      const cfg = this.config, bk = Combat().parryOf(target);
       target.parrying = 0;
-      if (bk) target.stamina = Math.min(target.maxStamina, target.stamina + bk.parryRefund);
-      const main = ((target.disarmed ? target.fistAttacks : target.attacks) || []).find((a) => a.kind === 'weapon');
-      const back = raw + (main ? C.rollRaw(target, main, 'torso', cfg, this.rng) : 0);
-      const dmg = C.reduce(back, u, 'torso', main ? main.dtype : 'blunt', cfg);
-      this.attackFx.push({ type: main ? main.name : 'strike', x: target.x, y: target.y, tx: u.x, ty: u.y, angle: Math.atan2(u.y - target.y, u.x - target.x), reach: target.radius + 2, hit: true, color: target.color, life: cfg.fx.attackLife, maxLife: cfg.fx.attackLife });
+      const stance = bk ? bk.parryStance : 0;
+      const down = this.stanceHit(u, stance);
       this.addText(target, 'parry', '#e8d27a');
-      this.emit('parry', { unit: target, by: u, damage: dmg });
-      if (dmg > 0) this.applyDamage(target, u, dmg);
+      this.emit('parry', { unit: target, by: u, stance, down });
     }
 
     // Raise Shield: when a foe targeting this unit is about to attack it (in range,
@@ -684,7 +690,11 @@
       let raw = C.rollRaw(u, atk, c.zone, cfg, this.rng);
       const crit = c.zone === 'torso' && behind && raw > 0;
       if (crit) { raw = Math.round(raw * z.critBehind); this.stats.crits += 1; }
-      if (target.parrying > 0) { this.parry(u, target, atk, raw); return; }
+      if (target.parrying > 0) {
+        // Kicks get through a parry and break it: parryKickStance stance damage to the parrier.
+        if (atk.name === 'kick') { const bk = C.parryOf(target); target.parrying = 0; target.kickedParry = bk ? bk.parryKickStance : 0; }
+        else { this.parry(u, target); return; }
+      }
       this.applyHit(u, target, atk, c.zone, c.side, loc, raw, crit);
 
       // Splash (AoE weapons): others near the impact take a torso hit from the same roll.
@@ -804,17 +814,10 @@
       }
 
       // Stance (all hits)
-      const stanceDmg = AI().stanceDamage(u, atk, zone, raw, cfg, target);
-      // No stance damage while down: the unit's stance recovers uninterrupted.
-      if (stanceDmg > 0 && !target.down) {
-        target.stance = Math.max(0, target.stance - stanceDmg);
-        target.lastStanceHit = t;
-        if (target.stance <= 0) {
-          target.down = 1;
-          this.stats.knockdowns += 1;
-          fx.push('down');
-        }
-      }
+      // A kick into a parry breaks it hard: fixed stance damage instead of the usual.
+      const stanceDmg = target.kickedParry ? target.kickedParry : AI().stanceDamage(u, atk, zone, raw, cfg, target);
+      target.kickedParry = 0;
+      if (this.stanceHit(target, stanceDmg)) fx.push('down');
       // Grip (hands/arms)
       if (z.grip && !target.disarmed) {
         target.grip = Math.max(0, target.grip - AI().gripLoss(raw, zone, offK, cfg));
