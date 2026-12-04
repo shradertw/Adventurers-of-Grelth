@@ -258,6 +258,20 @@
         ctx.closePath();
         ctx.fill();
       }
+      // Slowed: down chevrons under the unit, 1-3 by severity.
+      const nCh = u.slowMult <= 0.5 ? 3 : u.slowMult <= 0.7 ? 2 : u.slowMult <= 0.9 ? 1 : 0;
+      if (nCh) {
+        const by = y + r + 1.2, w = 0.9, gap = 2.1;
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (let i = 0; i < nCh; i++) {
+          const cx = x + (i - (nCh - 1) / 2) * gap;
+          for (const [col, lw] of [['rgba(0,0,0,0.7)', 0.75], ['#f0e6d2', 0.4]]) {
+            ctx.strokeStyle = col; ctx.lineWidth = lw;
+            ctx.beginPath(); ctx.moveTo(cx - w, by - 0.5); ctx.lineTo(cx, by + 0.4); ctx.lineTo(cx + w, by - 0.5); ctx.stroke();
+          }
+        }
+        ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+      }
       // Stunned: dots circling overhead
       if (u.stunned > 0) {
         const now = this.game.state.time * 6;

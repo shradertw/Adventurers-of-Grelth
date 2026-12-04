@@ -22,7 +22,7 @@
     unitTemplates: {
       adventurer: {
         name: 'Adventurer', team: 'friendly', cost: 3,
-        maxHp: 100, strength: 5, dexterity: 6, finesse: 6, dodge: 8, endurance: 5, moveSpeed: 18, radius: 4,
+        maxHp: 100, strength: 5, dexterity: 6, finesse: 6, dodge: 8, endurance: 5, constitution: 5, moveSpeed: 18, radius: 4,
         shape: 'circle', color: '#4fa3ff', sprite: '',
         weapon: 'short-sword', ranged: 'bow',
         armor: { head: 'leather-cap', torso: 'leather-torso', arms: '', hands: 'leather-gloves', legs: 'leather-pants', feet: 'leather-boots' },
@@ -33,7 +33,7 @@
       },
       rat: {
         name: 'Rat', team: 'enemy', cost: 1,
-        maxHp: 10, strength: 0, dexterity: 4, finesse: 2, endurance: 2, dodge: 3, moveSpeed: 22, radius: 2,
+        maxHp: 10, strength: 0, dexterity: 4, finesse: 2, endurance: 2, constitution: 2, dodge: 3, moveSpeed: 22, radius: 2,
         shape: 'circle', color: '#8a6a4a', sprite: '',
         weapon: 'teeth',
         armor: { head: '', torso: '', arms: '', hands: '', legs: '', feet: '' },
@@ -44,7 +44,7 @@
       },
       imp: {
         name: 'Imp', team: 'enemy', cost: 5,
-        maxHp: 18, strength: 1, dexterity: 7, finesse: 5, dodge: 10, endurance: 3, moveSpeed: 26, radius: 2.5,
+        maxHp: 18, strength: 1, dexterity: 7, finesse: 5, dodge: 10, endurance: 3, constitution: 3, moveSpeed: 26, radius: 2.5,
         shape: 'square', color: '#c86be0', sprite: '',
         weapon: 'claws', ranged: 'rock',
         armor: { head: '', torso: '', arms: '', hands: '', legs: '', feet: '' },
@@ -55,7 +55,7 @@
       },
       grunt: {
         name: 'Grunt', team: 'enemy', cost: 10,
-        maxHp: 115, strength: 7, dexterity: 6, finesse: 4, dodge: 7, endurance: 6, moveSpeed: 14, radius: 4,
+        maxHp: 115, strength: 7, dexterity: 6, finesse: 4, dodge: 7, endurance: 6, constitution: 6, moveSpeed: 14, radius: 4,
         shape: 'square', color: '#e05555', sprite: '',
         weapon: 'hand-axe', ranged: 'javelin',
         armor: { head: '', torso: 'leather-torso', arms: '', hands: '', legs: 'leather-pants', feet: 'leather-boots' },
@@ -66,7 +66,7 @@
       },
       ogre: {
         name: 'Ogre', team: 'enemy', cost: 20,
-        maxHp: 150, strength: 13, dexterity: 2, finesse: 1, dodge: 2, endurance: 8, moveSpeed: 8, radius: 6,
+        maxHp: 150, strength: 13, dexterity: 2, finesse: 1, dodge: 2, endurance: 8, constitution: 8, moveSpeed: 8, radius: 6,
         shape: 'square', color: '#7a9a3a', sprite: '',
         weapon: 'log',
         armor: { head: '', torso: 'cloth-shirt', arms: '', hands: '', legs: 'cloth-pants', feet: '' },
@@ -129,6 +129,8 @@
       offHand: 0.4,
       behindAngle: 120,     // degrees from the defender's facing that count as "behind"
       minSpeedMult: 0.4,    // floor for leg/foot slows
+      woundTime: 60,        // seconds for one leg/foot slow to heal at 0 Constitution...
+      woundRef: 5,          // ...scaled by woundRef / (woundRef + constitution): Con 5 = 30 s
       minDamageMult: 0.5,   // floor for arm weakening
     },
 
