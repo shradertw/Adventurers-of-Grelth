@@ -372,3 +372,20 @@ details.totals { margin-top: 12px; }
 .uc-bar .sta { background: #4fb6e0; }
 .uc-bar .stance { background: #d8a24a; }
 .uc-gear { margin-top: 6px; display: grid; gap: 2px; color: #e8dcc6; }
+
+/* ---- Debug: State / Scenarios ---- */
+.dbg-seg { margin-bottom: 10px; }
+.sc-item { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; margin-bottom: 10px; }
+.sc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sc-item p { margin: 4px 0 6px; font-size: 12px; }
+.sc-opts { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 13px; margin-bottom: 6px; }
+.sc-opts input { width: 64px; }
+.sc-progress { font-size: 12px; margin: 6px 0; display: grid; gap: 4px; }
+.sc-bar { height: 6px; background: rgba(0,0,0,0.4); border-radius: 3px; overflow: hidden; }
+.sc-bar i { display: block; height: 100%; background: #4fb6e0; }
+.sc-table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; margin: 4px 0 8px; }
+.sc-table th, .sc-table td { border-bottom: 1px solid #ffffff12; padding: 4px 6px; text-align: right; }
+.sc-table th:first-child { text-align: left; }
+.sc-table td { cursor: pointer; }
+.sc-table td.open { background: rgba(216,162,74,0.18); }
+.sc-curve { font-size: 12px; margin-bottom: 8px; display: grid; gap: 2px; }

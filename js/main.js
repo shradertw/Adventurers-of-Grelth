@@ -210,6 +210,8 @@
   app.itemsUI = new G.ItemsUI(app);
   app.statsUI = new G.StatsUI(app);
   app.debug = new G.Debug(app);
+  app.scenario = null; // active scenario run (suppresses popup, auto-restart, stats history)
+  app.scenarios = new G.ScenariosUI(app);
   app.editMode = new G.EditMode(app);
   app.inspect = new G.Inspect(app);
   app.renderer.inspect = app.inspect;
@@ -228,7 +230,8 @@
       case 'death': if (R.current) R.death(Object.assign({ time: t }, d)); break;
       case 'empty': R.current = null; break;
       case 'battleEnd':
-        if (R.current) { R.end(d.result, d.time); app.saveStats(); if (app.statsUI.visible()) app.statsUI.render(); }
+        if (R.current && !app.scenario) { R.end(d.result, d.time); app.saveStats(); if (app.statsUI.visible()) app.statsUI.render(); }
+        if (app.scenario) R.current = null;
         break;
     }
   });
@@ -284,7 +287,7 @@
         }
         app.runtime.restartTimer = 0;
         app.save();
-        app.ui.showPopup(d.result);
+        if (!app.scenario) app.ui.showPopup(d.result);
         break;
     }
   });
@@ -306,7 +309,7 @@
       if (steps >= cfg.maxStepsPerFrame) acc = 0;
 
       // Auto-restart counts real seconds so the delay means what it says at any speed.
-      if (st.phase === 'ended' && app.settings.autoRestart) {
+      if (st.phase === 'ended' && app.settings.autoRestart && !app.scenario) {
         app.runtime.restartTimer += realDt;
         if (app.runtime.restartTimer >= app.settings.autoRestartDelay) app.resetBattle();
       }
