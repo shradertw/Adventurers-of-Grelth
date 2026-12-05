@@ -6,7 +6,10 @@
   class Debug {
     constructor(app) {
       this.app = app;
-      this.root = document.getElementById('debug-panel');
+      this.root = document.getElementById('debug-state');
+      this.view = 'state';
+      // State / Scenarios switch
+      document.querySelectorAll('[data-dbgview]').forEach((b) => b.addEventListener('click', () => this.setView(b.dataset.dbgview)));
       this.bindings = [];        // { input, obj, key, kind }
       this.open = new Set(['controls']); // open <details> paths, kept across rebuilds
       this.signature = '';
@@ -49,7 +52,16 @@
       ].join('|');
     }
 
+    setView(v) {
+      this.view = v;
+      document.querySelectorAll('[data-dbgview]').forEach((b) => b.classList.toggle('on', b.dataset.dbgview === v));
+      this.root.hidden = v !== 'state';
+      document.getElementById('scenarios-root').hidden = v !== 'scenarios';
+      if (v === 'scenarios') this.app.scenarios.render(); else this.refresh(true);
+    }
+
     refresh(force) {
+      if (this.view !== 'state') return;
       const sig = this.structureSignature();
       if (force || sig !== this.signature || !this.root.childElementCount) {
         this.signature = sig;

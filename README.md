@@ -5,6 +5,14 @@ An autobattler idle game inpired by Clickpocalypse 2.
 **Version:** shown at the bottom of Settings. Set in `js/version.js` (semantic, bumped every PR) and as `?v=` on the script/stylesheet tags in `index.html` so browsers fetch fresh files.
 
 **Sides:** templates have no side. A unit is friendly or enemy by the party it's in; Edit Party lists every template for both parties, and the enemy roll uses the location's encounter pool.
+
+## Scenarios (Debug → Scenarios)
+- **Test Room:** normal play, player party vs the encounter.
+- **Full Test Suite:** 1–4 Adventurers vs each other template, searching for the enemy count where the Adventurers win half the time. Each step runs *Battles/step* fights (default 10; no chests; 300 s cap = loss). At 100% wins the count doubles; at 50–99% it adds 1 enemy per full 10 points above 50; below 50% it bisects back toward the last winning count. Stops at *Max enemies* (default 64). Break-even is interpolated between the last winning and first losing count.
+  - **Background:** runs off-screen in slices (page stays usable). **Watch:** plays each battle in the main view at a chosen speed.
+  - Results table: rows = enemy, columns = 1–4 Adventurers, cell = enemies for 50% (`<1` = loses 1-on-1, `≥N` = still winning at the cap). Tap a cell for the tested counts, win %, and average battle time. Export CSV. Last results are saved.
+  - Uses your current templates and items. Scenario battles don't go into Stats history.
+- Command line (base data): `node tools/run-suite.js [battlesPerStep] [maxEnemies]`.
 ## Run
 Open `index.html` in a browser. No build step or dependencies.
 Live on GitHub Pages from `main`.
