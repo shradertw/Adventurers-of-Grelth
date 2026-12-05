@@ -8,7 +8,9 @@
     constructor(app) {
       this.app = app;
       this.root = document.getElementById('scenarios-root');
-      this.opts = Object.assign({ battles: 10, maxEnemies: 64, mode: 'background', speed: 8, party: [1, 2, 3, 4] }, this.loadOpts());
+      this.opts = Object.assign({ battles: 40, maxEnemies: 64, mode: 'background', speed: 8, party: [1, 2, 3, 4] }, this.loadOpts());
+      // Default went 10 -> 40 battles per step (opts v2).
+      if (!this.opts.v) { if (this.opts.battles === 10) this.opts.battles = 40; this.opts.v = 2; }
       this.suite = null;       // running Suite
       this.job = null;         // { nAdv, enemy, n, battles, wins, done, time }
       this.results = this.loadResults();

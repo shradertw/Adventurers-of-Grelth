@@ -2,7 +2,7 @@
 //
 // Full Test Suite: for 1-4 Adventurers vs each other template, search for the enemy
 // count where the Adventurers win about half the time.
-//   Run `battles` fights at a count n.
+//   Run `battles` fights (default 40) at a count n.
 //   n = 1 and win < 50%  -> done (break-even below 1).
 //   win = 100%           -> double n (or bisect if a losing count is known).
 //   win >= 50%           -> add 1 enemy per full 10 points above 50 (min 1);
@@ -61,7 +61,7 @@
 
   const Scenarios = {
     Search,
-    DEFAULTS: { battles: 10, maxEnemies: 64, maxTime: 300, party: [1, 2, 3, 4], hero: 'adventurer' },
+    DEFAULTS: { battles: 40, maxEnemies: 64, maxTime: 300, party: [1, 2, 3, 4], hero: 'adventurer' },
 
     enemies(templates, hero) { return Object.keys(templates).filter((id) => id !== hero); },
 

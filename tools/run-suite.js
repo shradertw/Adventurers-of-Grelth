@@ -1,10 +1,10 @@
-// Full Test Suite from the command line (base data): node tools/run-suite.js [battlesPerStep] [maxEnemies]
+// Full Test Suite from the command line (base data): node tools/run-suite.js [battlesPerStep=40] [maxEnemies=64]
 // Prints the break-even table and writes grelth-test-suite.csv next to this file.
 const path = require('path'), fs = require('fs');
 const js = (f) => require(path.join(__dirname, '..', 'js', f));
 const { CONFIG } = js('config.js');
 const { Scenarios } = js('scenarios.js');
-const battles = +process.argv[2] || 10, maxEnemies = +process.argv[3] || 64;
+const battles = +process.argv[2] || 40, maxEnemies = +process.argv[3] || 64;
 const T = CONFIG.unitTemplates, I = CONFIG.itemTemplates;
 const suite = new Scenarios.Suite(T, { battles, maxEnemies });
 const t0 = Date.now();
