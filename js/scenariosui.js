@@ -8,9 +8,10 @@
     constructor(app) {
       this.app = app;
       this.root = document.getElementById('scenarios-root');
-      this.opts = Object.assign({ battles: 40, maxEnemies: 64, mode: 'background', speed: 8, party: [1, 2, 3, 4] }, this.loadOpts());
-      // Default went 10 -> 40 battles per step (opts v2).
+      this.opts = Object.assign({ battles: 10, view: 'count', maxEnemies: 64, mode: 'background', speed: 8, party: [1, 2, 3, 4] }, this.loadOpts());
+      // Default battles per step: 10 -> 40 (opts v2) -> 10 (v3).
       if (!this.opts.v) { if (this.opts.battles === 10) this.opts.battles = 40; this.opts.v = 2; }
+      if (this.opts.v === 2) { if (this.opts.battles === 40) this.opts.battles = 10; this.opts.v = 3; }
       this.suite = null;       // running Suite
       this.job = null;         // { nAdv, enemy, n, battles, wins, done, time }
       this.results = this.loadResults();
@@ -169,19 +170,23 @@
       const sizes = [...new Set(res.map((r) => r.nAdv))].sort();
       const enemies = [...new Set(res.map((r) => r.enemy))];
       const by = {}; for (const r of res) by[r.nAdv + ':' + r.enemy] = r;
+      const ratio = this.opts.view === 'ratio';
       const cellText = (r) => {
         if (!r || !r.tested.length) return '·';
-        const be = r.breakEven;
-        const txt = !be ? '<1' : be.open ? '≥' + be.at : String(be.at);
+        const be = ratio ? G.Scenarios.ratio(r, this.app.templates, 'adventurer') : r.breakEven;
+        const txt = !be ? (ratio ? '–' : '<1') : be.open ? '≥' + be.at : String(be.at);
         return r.done ? txt : txt + '…';
       };
+      const seg = (v, label) => h('button', { class: 'seg-btn' + (this.opts.view === v ? ' on' : ''),
+        onclick: () => { this.opts.view = v; this.persist(); this.renderTable(); } }, label);
       const table = h('table', { class: 'sc-table' },
         h('thead', {}, h('tr', {}, h('th', {}, 'Enemy'), ...sizes.map((n) => h('th', {}, n + ' Adv')))),
         h('tbody', {}, ...enemies.map((e) => h('tr', {}, h('th', {}, names[e] || e), ...sizes.map((n) => {
           const k = n + ':' + e, r = by[k];
           return h('td', { class: this.open === k ? 'open' : '', onclick: () => { this.open = this.open === k ? '' : k; this.renderTable(); } }, cellText(r));
         })))));
-      el.append(h('p', { class: 'muted' }, 'Enemies for 50% wins (tap for the curve).'), table);
+      el.append(h('div', { class: 'seg' }, seg('count', 'Count'), seg('ratio', 'Power ratio')),
+        h('p', { class: 'muted' }, ratio ? 'Enemy power ÷ Adventurer power at 50% wins.' : 'Enemies for 50% wins.'), table);
       if (this.open && by[this.open]) {
         const r = by[this.open];
         el.append(h('div', { class: 'sc-curve' },
@@ -196,7 +201,7 @@
     }
 
     exportCsv() {
-      const csv = G.Scenarios.csv(this.results || [], this.names());
+      const csv = G.Scenarios.csv(this.results || [], this.names(), this.app.templates, 'adventurer');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
       a.download = 'grelth-test-suite.csv';
