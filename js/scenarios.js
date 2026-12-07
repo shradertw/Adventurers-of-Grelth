@@ -2,7 +2,7 @@
 //
 // Full Test Suite: for 1-4 Adventurers vs each other template, search for the enemy
 // count where the Adventurers win about half the time.
-//   Run `battles` fights (default 40) at a count n.
+//   Run `battles` fights (default 10) at a count n.
 //   n = 1 and win < 50%  -> done (break-even below 1).
 //   win = 100%           -> double n (or bisect if a losing count is known).
 //   win >= 50%           -> add 1 enemy per full 10 points above 50 (min 1);
@@ -61,7 +61,18 @@
 
   const Scenarios = {
     Search,
-    DEFAULTS: { battles: 40, maxEnemies: 64, maxTime: 300, party: [1, 2, 3, 4], hero: 'adventurer' },
+    DEFAULTS: { battles: 10, maxEnemies: 64, maxTime: 300, party: [1, 2, 3, 4], hero: 'adventurer' },
+
+    // Power per unit. Interim: template cost; gear level replaces it later.
+    power(templates, id) { const t = templates[id]; return t && t.cost > 0 ? t.cost : 1; },
+
+    // Power ratio at break-even: enemy power / friendly power (1 = cost matches strength).
+    // null below 1 enemy; open = lower bound (cap reached).
+    ratio(r, templates, hero) {
+      const be = r.breakEven; if (!be) return null;
+      const v = (be.at * Scenarios.power(templates, r.enemy)) / (r.nAdv * Scenarios.power(templates, hero || Scenarios.DEFAULTS.hero));
+      return { at: +v.toFixed(2), open: be.open };
+    },
 
     enemies(templates, hero) { return Object.keys(templates).filter((id) => id !== hero); },
 
@@ -107,11 +118,14 @@
     },
 
     // CSV: one row per tested count.
-    csv(results, names) {
-      const rows = [['adventurers', 'enemy', 'count', 'win_pct', 'avg_time_s', 'break_even']];
+    csv(results, names, templates, hero) {
+      const rows = [['adventurers', 'enemy', 'count', 'win_pct', 'avg_time_s', 'break_even', 'power_adv', 'power_enemy', 'power_ratio']];
+      const open = (x, d) => (x ? (x.open ? '>=' + x.at : x.at) : d);
+      hero = hero || Scenarios.DEFAULTS.hero;
       for (const r of results) for (const t of r.tested) {
-        const be = r.breakEven ? (r.breakEven.open ? '>=' + r.breakEven.at : r.breakEven.at) : '<1';
-        rows.push([r.nAdv, names[r.enemy] || r.enemy, t.n, t.win.toFixed(0), t.time.toFixed(1), be]);
+        const ratio = templates ? open(Scenarios.ratio(r, templates, hero), '') : '';
+        rows.push([r.nAdv, names[r.enemy] || r.enemy, t.n, t.win.toFixed(0), t.time.toFixed(1), open(r.breakEven, '<1'),
+          templates ? Scenarios.power(templates, hero) : '', templates ? Scenarios.power(templates, r.enemy) : '', ratio]);
       }
       return rows.map((r) => r.join(',')).join('\n');
     },

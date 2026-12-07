@@ -6,9 +6,14 @@ An autobattler idle game inpired by Clickpocalypse 2.
 
 **Sides:** templates have no side. A unit is friendly or enemy by the party it's in; Edit Party lists every template for both parties, and the enemy roll uses the location's encounter pool.
 
+## Design docs
+
+- `docs/design.md`: target design for stats, gear level and combat (not yet implemented), with the planned PR order and open decisions.
+- `docs/codex.md`: player-facing reference templates (attributes, stats, effects, abilities, items, bestiary, zones).
+
 ## Scenarios (Debug → Scenarios)
 - **Test Room:** normal play, player party vs the encounter.
-- **Full Test Suite:** 1–4 Adventurers vs each other template, searching for the enemy count where the Adventurers win half the time. Each step runs *Battles/step* fights (default 40; no chests; 300 s cap = loss). At 100% wins the count doubles; at 50–99% it adds 1 enemy per full 10 points above 50; below 50% it bisects back toward the last winning count. Stops at *Max enemies* (default 64). Break-even is interpolated between the last winning and first losing count.
+- **Full Test Suite:** 1–4 Adventurers vs each other template, searching for the enemy count where the Adventurers win half the time. Each step runs *Battles/step* fights (default 10; no chests; 300 s cap = loss). At 100% wins the count doubles; at 50–99% it adds 1 enemy per full 10 points above 50; below 50% it bisects back toward the last winning count. Stops at *Max enemies* (default 64). Break-even is interpolated between the last winning and first losing count. *Power ratio* view: enemy power ÷ Adventurer power at break-even (power = template cost for now; 1 = cost matches strength). CSV adds power_adv, power_enemy and power_ratio.
   - **Background:** runs off-screen in slices (page stays usable). **Watch:** plays each battle in the main view at a chosen speed.
   - Results table: rows = enemy, columns = 1–4 Adventurers, cell = enemies for 50% (`<1` = loses 1-on-1, `≥N` = still winning at the cap). Tap a cell for the tested counts, win %, and average battle time. Export CSV. Last results are saved.
   - Uses your current templates and items. Scenario battles don't go into Stats history.
