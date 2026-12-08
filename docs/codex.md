@@ -51,7 +51,7 @@ Flavor text, one comma-joined line.
 
 ## Bestiary
 
-Entries unlock as more of a creature is defeated. Unlock thresholds: *open*.
+Entries unlock as more of a creature is defeated. Thresholds are placeholders.
 
 <!-- Template:
 ### Name
@@ -59,11 +59,10 @@ Family · Level
 
 | Kills | Unlocks |
 |---|---|
-| 1 | Name, look |
-| ? | Attributes, HP |
-| ? | Gear and body |
-| ? | Abilities, tendencies |
-| ? | Weaknesses |
+| 1 | Entry (name) |
+| 5 | Image |
+| 10 | Locations |
+| 20 | Base stats |
 
 Flavor text, one comma-joined line.
 -->

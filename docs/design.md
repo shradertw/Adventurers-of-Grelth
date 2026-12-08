@@ -32,17 +32,18 @@ Planned PR order:
 
 ## 3. Attributes
 
-Scale: a human is about **50** in each (×10 from today).
+- A human is **25** in every attribute. 25 is the zero point: modifier 0.
+- Scores are open-ended. Late-game numbers will be high.
 
 | Attribute | Abbr | Drives |
 |---|---|---|
-| Strength | Str | Weapon damage (by weapon scaling), max Stance, Stance damage dealt, offsets weapon Weight |
-| Dexterity | Dex | Hit chance (attack value), offsets weapon Balance, weapon damage (by scaling) |
-| Finesse | Fin | Ranged accuracy, weapon damage (by scaling) |
+| Strength | Str | Weapon damage (by weapon scaling), offsets weapon Weight |
+| Dexterity | Dex | Hit (attack roll), offsets weapon Balance, weapon damage (by scaling) |
+| Finesse | Fin | Ranged accuracy, crit chance and crit damage, passive parry, weapon damage (by scaling) |
 | Agility | Agi | Dodge, move speed (% modifier) |
-| Endurance | End | Max Stamina, Stamina regen, Stance regen, Stance loss while Shield Raised |
+| Endurance | End | Max Stamina, Stamina regen, Stance loss while Shield Raised |
 | Constitution | Con | Max HP, resistance to effects |
-| Intelligence | Int | Lead targeting; magic later; weapon damage (by scaling) |
+| Intelligence | Int | Max Mana, lead targeting, magic later, weapon damage (by scaling) |
 
 Dodge is no longer its own stat; Agility absorbs it.
 
@@ -50,33 +51,76 @@ Not attributes:
 - **Experience:** overall skill multiplier and target judgement (as today).
 - **Size:** visual, scales reach.
 
+### Modifiers
+
+Each attribute gives a **modifier**: a range rolled whenever that attribute is rolled.
+It runs on the distance *k* from 25, stepping through *k* = 1, 2, 3, …:
+
+- Multiple of 10: floor +1 and ceiling +1.
+- Otherwise multiple of 5: floor +1.
+- Otherwise even: ceiling +1.
+
+Below 25 the same steps apply as subtractions (mirrored).
+
+| Score | Modifier | Score | Modifier |
+|---|---|---|---|
+| 5 | −10 to −4 | 30 | +1 to +2 |
+| 10 | −7 to −3 | 35 | +2 to +5 |
+| 15 | −5 to −2 | 40 | +3 to +7 |
+| 20 | −2 to −1 | 50 | +5 to +12 |
+| **25** | **0** | 75 | +10 to +25 |
+| | | 100 | +15 to +37 |
+
+The range widens as scores grow. Late-game swing is intended; gear modifiers offset it.
+
+Gear can change a modifier:
+- Add a die: "+1d2 Strength".
+- Raise the floor: "+1 to Strength rolls, −1 Strength dice sides".
+- Raise the ceiling: "+1 Strength dice sides".
+- Raise both: "+1 to Strength rolls".
+
+### Monsters
+
+- Bodies set monster attributes so each template keeps today's HP, damage and feel.
+  Small creatures need natural weapons and attributes that still hit for their usual damage
+  after negative modifiers.
+- A landed hit always deals at least **1** damage.
+
 ## 4. Derived stats
 
-| Stat | Rule | Human (attrs 50) |
-|---|---|---|
-| Max HP | from Con | **100** |
-| Unarmed damage | ~5% of Str | **2–3** |
-| Dodge | from Agi, minus armor hindrance | *placeholder* |
-| Move speed | body base speed (ft/s) × Agi % modifier | body base |
-| Max Stamina | from End | 100 |
-| Stamina regen | from End | 20/s |
-| Max Stance | from Str | *placeholder* |
-| Stance regen | from End | *placeholder* |
-| Attack value | weapon AV + Dex | *placeholder* |
-| Ranged accuracy | weapon accuracy + Fin | *placeholder* |
-| Effect resistance | from Con | *placeholder* |
-| Lead targeting | Int above a threshold | on at 50 |
+Fixed values come from the score. Rolled values roll the modifier each time.
 
-Move speed: the body sets the gait (dog-like fast, ogre slow); Agility adjusts it by percent
-(*placeholder*: +1% per point above 50).
+| Stat | Rule | Human (25) |
+|---|---|---|
+| Max HP | from Con: 10 per 2 points | **100** |
+| Max Stamina | from End: 5 per 2 points | **100** |
+| Max Mana | from Int: 3 per 2 points | **50** |
+| Max Stance | flat for everyone | **100** |
+| Unarmed damage | fist 1d2+1 + Str modifier | **2–3** |
+| Dodge | Agi, minus armor hindrance | *placeholder* |
+| Move speed | body base speed (ft/s) × Agi % modifier | body base |
+| Stamina regen | from End | 20/s |
+| Stance regen | flat; effects change it | *placeholder* |
+| Effect resistance | from Con | *placeholder* |
+| Lead targeting | Int above a threshold | *placeholder* |
+
+**Stance** is a flat 100 for every unit. Effects lower Stance damage taken or raise recovery.
+Str no longer sets Stance.
+
+**Move speed:** the body sets the gait (dog-like fast, ogre slow). Agility adjusts it by percent
+(*placeholder*).
 
 Open:
-- Conversion rates for each row.
+- **Pools vs. 25.** Is Max HP 100 at Con 25 (±10 per 2 points from 25)?
+  Or 10 + 10 per 2 points counted from 0 (130 at Con 25; Con 18 → 100)?
+  Same question for Stamina and Mana.
 
 ## 5. Weapons
+## 5. Weapons
 
-- **Damage** = weapon base + dice + Σ(attribute × the weapon's scaling for it).
-  Scaling shows as percentages ("Str 10%, Dex 10%"). Any attribute can scale a weapon.
+- **Damage** = weapon dice + the modifiers of the attributes it scales with.
+  Scaling shows as percentages ("Str 100%, Dex 50%"). Any attribute can scale a weapon.
+  (*open*: percent of the modifier roll.)
 - **Weight**, offset by Str: lengthens wind-up and wind-down of physical abilities.
 - **Balance** (0–100), offset by Dex: low balance lengthens wind-up and wind-down
   of physical abilities.
@@ -99,22 +143,41 @@ Open:
 - Each hit rolls a body part for the log only (flavor, no effect).
 - Flat DR stacks across all pieces, so per-piece DR will need to be small.
 
-Shields have two stats:
-- **Block Value:** incoming damage up to this amount is blocked.
-- **Block Efficacy (%):** damage above Block Value is reduced by this percent. The rest goes to health.
+### Checks
 
-Example: Block Value 10, Block Efficacy 60%, hit of 30.
-10 blocked; the remaining 20 is reduced 60% → 8 to health.
+Every chance is a d100 roll:
+- **d100 + modifiers > 100 − base chance** → success.
+- Example: on-hit Bleed at 5% → d100 > 95.
+- Logs show the roll: "Parry: 91 + 4 = 95 ✗".
+- Uncapped for now.
+
+### Passive parry
+
+- **A weapon is required.** Unarmed (fist) weapons can't parry; they'll raise dodge later.
+- On a landed attack: d100 + defender's Fin modifier − attacker's Fin modifier > 95 → parried.
+- Base chance 5%.
+- A parry blocks all damage.
+
+### Passive block (shields)
+
+- On a landed attack, roll the shield's **Block Value** against the attack's **Attack Value** roll.
+- If Block is higher, damage is reduced by the shield's **Block Efficacy** dice.
+- Example: wooden buckler, Block Efficacy 1d2.
+- **Raise Shield:** every incoming hit is reduced by **2×** the Block Efficacy dice while active.
+- Weapon + shield: passive chance to parry **or** block.
 
 Open:
-- Do Block Value/Efficacy apply on every hit, only while Shield Raised, or both?
-- What does a buckler's Block Value/Efficacy look like next to a round shield?
+- Block Value and Attack Value as dice, e.g. "Block 1d20 + Dex modifier"?
+- The Parry *ability* used Block Efficacy as a % for Stance damage. With Block Efficacy now dice,
+  what sets Parry's Stance damage?
 
 ## 7. Gear level
 
 Item level, like WoW and Destiny.
 
 - **Item budget** = Σ over stat lines of (1 + value × stat cost).
+- Attribute points cost **5 budget per point**, slightly more for the damage attributes
+  (Str, Dex, Int, Fin). *placeholder*
 - **Item level** = budget ÷ slot weight.
 - Works both ways:
   - stats → level for hand-made items;
@@ -143,7 +206,7 @@ Zones get a recommended level. Difficulty bands come from the Full Test Suite:
 | Hard | 40–59% |
 
 Open:
-- Stat costs and slot weights. Set them by suite runs: a budget point should buy the same
+- Exact premium for damage attributes; costs for other stat lines; slot weights. Set them by suite runs: a budget point should buy the same
   win-rate gain wherever it's spent.
 - (live) The Full Test Suite reports a power ratio using template cost until gear level exists.
 
@@ -181,17 +244,16 @@ use ─▶ [wind-up] ─▶ impact ─▶ [active / channel] ─▶ [wind-down] 
 4. A short visible swing arc shows at impact.
 5. Ranged attacks are already physical projectiles.
 
-Open:
-- Friendly fire (suggested: off).
-- Turn speed.
-- Melee lead targeting from Int.
+- **No friendly fire.**
+- **Turn speed:** 180° in 0.25 s.
+- **No melee lead targeting.** Swings are fast.
 
 ### Instants
 
 | Ability | Wind-up | Active | Wind-down | Cooldown | Cost | Effect |
 |---|---|---|---|---|---|---|
-| Parry | 0 | 0.15 s held | 0.25 s | 5 s | *open* | Blocks all damage of a parried attack. The attacker takes Stance damage = shield Block Efficacy % × the parried attack's damage (90% × 50 = 45). |
-| Raise Shield | 0 | until cancelled or broken | 1.5 s | 10 s; 20 s if broken | *open* | Applies **Shield Raised**. |
+| Parry | 0 | 0.15 s held | 0.25 s | 5 s | 30 stamina | Blocks all damage of a parried attack. The attacker takes Stance damage = shield Block Efficacy % × the parried attack's damage (90% × 50 = 45). |
+| Raise Shield | 0 | until cancelled or broken | 1.5 s | 10 s; 20 s if broken | 20 stamina | Applies **Shield Raised**. |
 | Shove | 0.25 s | – | 0.5 s | 5 s | 30 stamina | Push 5 ft; **Slow 75% for 2 s**. |
 | Kick | 0.25 s | – | 0.5 s | 5 s | 30 stamina | Push 5 ft; **Interrupt 3 s**. No damage. |
 
@@ -203,32 +265,60 @@ Instants have a 0.5 s wind-down unless listed otherwise.
 - More Stance damage taken.
 - No ability use except whitelisted ones (auto-attack).
 - Each hit taken reduces Stance by an amount based on incoming damage, reduced by
-  Block Efficacy, block skill and Endurance.
+  Block Efficacy, the Block skill (section 11) and Endurance.
 - Ends when Stance breaks or when Raise Shield is used again.
 
-Open:
-- Parry and Raise Shield stamina costs.
-- Does Parry need a shield (it uses Block Efficacy)? Units without shields?
-- Is "block skill" shield familiarity or a new stat?
+- Parry works without a shield. Without one, Block Efficacy comes from the weapon (*open*: value).
 
 ## 9. Effects
 
 Effects are applied by abilities, each with its own magnitude and duration.
+Weapons carry **on-hit** effects as a chance: "On-hit: 5% chance to apply Bleed."
+**Build-up meters go away.**
 
 | Effect | Rule |
 |---|---|
 | Slow | −X% move speed for a duration, set by the ability. Shove: 75% for 2 s. |
 | Interrupt | Can't use anything except auto-attack for a duration. Kick: 3 s. |
-| Bleed | (live) claw tag; damage over time. Re-spec after body parts go. |
-| Stun | (live) blunt tag. Re-spec after body parts go. |
+| Bleed | On-hit chance (claws). Damage over time. *open*: numbers |
+| Stun | On-hit chance (blunt). *open*: numbers |
 | Concussed | (live) from head hits. Goes away or changes with body parts. |
 
 Today's build-up Slow from leg hits goes away with body-part targeting.
 
-## 10. Removed
+## 10. Removed (planned)
 
 - Body-part targeting, zone damage multipliers, per-zone armor.
 - Grip and disarm.
 - Zone tendencies (attack tendencies stay).
 - Size as a stat multiplier.
 - Dodge as a separate stat.
+- Build-up meters.
+
+## 11. Skills and Experience
+
+RuneScape-style skills that grow with use:
+
+| Skill | Grows when |
+|---|---|
+| Attack | An attack rolls a hit (even if blocked or parried) |
+| Defense | Taking damage |
+| Block | Blocking or parrying |
+| Sword, Knife, Mace, Club, Polearm, Staff, Unarmed, … | Using that weapon family |
+
+- Any XP added to a skill is also added to the general **Experience** meter.
+- Today's familiarity system (per weapon archetype and armor material) is the starting point.
+
+Open:
+- What each skill level gives.
+
+## 12. Dice vs percentages (decided)
+
+- **Chances** are percents, rolled as d100 + modifiers vs 100 − base chance (section 6).
+- **Amounts** are dice: damage, Block Efficacy, attribute modifiers.
+
+## 13. Art direction (future)
+
+- Preferred: Diablo 1/2 style. 3D models rendered at a fixed angle, in animation poses,
+  shown as 2D sprites.
+- Alternative: Nintendo 64-style low-poly 3D.
