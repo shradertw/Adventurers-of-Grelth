@@ -177,19 +177,22 @@
       const units = app.game.units.filter((u) => u.team === team);
       const title = $(`[data-title="${team}"]`);
       if (team === 'enemy') {
-        title.textContent = `Power ${G.Party.cost(app.enemyParty.members, app.templates)}/${app.encounter.allowance}`;
+        const n = new Set(units.map((u) => u.room || 0)).size;
+        title.textContent = `${n} ${n === 1 ? 'party' : 'parties'}`;
       } else {
         title.textContent = `${app.data.playerParty.name} · ${app.data.playerParty.members.length}`;
         this.renderStash();
       }
       const el = $(`[data-cards="${team}"]`);
-      const sig = units.map((u) => u.id).join(',');
+      const sig = units.map((u) => u.id + '@' + (u.room || 0)).join(',');
       if (el.dataset.sig !== sig) {
         el.dataset.sig = sig;
         el.innerHTML = '';
         if (!units.length) el.innerHTML = '<p class="muted">None</p>';
-        for (const u of units) el.append(this.buildCard(u));
+        if (team === 'enemy') this.buildRoomGroups(el, units);
+        else for (const u of units) el.append(this.buildCard(u));
       }
+      if (team === 'enemy') this.updateRoomGroups(el, units);
       // Live values only; structure (and open/closed state) stays put.
       for (const u of units) {
         const card = el.querySelector(`[data-uid="${u.id}"]`);
@@ -221,6 +224,38 @@
         const bar = card.querySelector('[data-v="hpbar"]');
         if (bar) bar.style.width = Math.max(0, (u.hp / u.maxHp) * 100) + '%';
       }
+    }
+
+    // Enemies tab: one collapsible group per room's enemy party, in room order.
+    buildRoomGroups(el, units) {
+      const open = (this.state.partyOpen = this.state.partyOpen || {});
+      const rooms = [...new Set(units.map((u) => u.room || 0))].sort((a, b) => a - b);
+      for (const ri of rooms) {
+        const body = G.h('div', { class: 'party-body' });
+        const det = G.h('details', { class: 'party-group', 'data-room': ri },
+          G.h('summary', {}, G.h('span', { 'data-v': 'pname' }), G.h('span', { class: 'muted', 'data-v': 'pinfo' })), body);
+        det.open = open[ri] !== false;
+        det.addEventListener('toggle', () => { open[ri] = det.open; });
+        for (const u of units) if ((u.room || 0) === ri) body.append(this.buildCard(u));
+        el.append(det);
+      }
+    }
+
+    updateRoomGroups(el, units) {
+      const { app } = this, rooms = app.data.location.rooms || [], showNum = app.settings.showRoomNumbers !== false;
+      el.querySelectorAll('details.party-group').forEach((det) => {
+        const ri = +det.dataset.room, def = rooms[ri] || {};
+        const members = ri ? app.roomParties[ri] || [] : app.enemyParty.members;
+        const allow = ri ? (def.encounter ? def.encounter.allowance : 0) : app.encounter.allowance;
+        const mine = units.filter((u) => (u.room || 0) === ri), alive = mine.filter((u) => u.alive).length;
+        const base = def.name || 'Room';
+        const name = showNum && !/^Room \d+$/.test(base) ? `Room ${ri + 1} · ${base}` : base;
+        const info = `Power ${G.Party.cost(members, app.templates)}/${allow} · ${alive}/${mine.length}`;
+        const pn = det.querySelector('[data-v="pname"]'), pi = det.querySelector('[data-v="pinfo"]');
+        if (pn.textContent !== name) pn.textContent = name;
+        if (pi.textContent !== info) pi.textContent = info;
+        det.classList.toggle('dead', !alive);
+      });
     }
 
     // Card Loot section: this member's saved loot.

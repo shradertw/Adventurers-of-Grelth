@@ -389,3 +389,13 @@ details.totals { margin-top: 12px; }
 .sc-table td { cursor: pointer; }
 .sc-table td.open { background: rgba(216,162,74,0.18); }
 .sc-curve { font-size: 12px; margin-bottom: 8px; display: grid; gap: 2px; }
+
+/* Enemies tab: one collapsible group per room's party */
+details.party-group { margin: 0 0 10px; }
+details.party-group > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; padding: 6px 2px; border-bottom: 1px solid var(--line); font-weight: 600; }
+details.party-group > summary::-webkit-details-marker { display: none; }
+details.party-group > summary::before { content: '▸'; color: var(--accent); margin-right: 4px; }
+details.party-group[open] > summary::before { content: '▾'; }
+details.party-group > summary > span:first-child { flex: 1; }
+details.party-group.dead > summary { opacity: 0.55; }
+.party-body { padding-top: 6px; }

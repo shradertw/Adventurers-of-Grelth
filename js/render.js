@@ -137,6 +137,13 @@
         for (let i = w; i < r.w - w; i += 8) { ctx.beginPath(); ctx.moveTo(r.x + i, r.y + w); ctx.lineTo(r.x + i, r.y + r.h - w); ctx.stroke(); }
         for (let i = w; i < r.h - w; i += 8) { ctx.beginPath(); ctx.moveTo(r.x + w, r.y + i); ctx.lineTo(r.x + r.w - w, r.y + i); ctx.stroke(); }
       }
+      // Room numbers (Settings → View room numbers), top-center of each room's floor.
+      if (!this.settings || this.settings.showRoomNumbers !== false) {
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.font = 'bold 5px system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        (game.rects || []).forEach((r, i) => { if (r) ctx.fillText(String(i + 1), r.x + r.w / 2, r.y + w + 1.5); });
+      }
       // Doors: open = floor through the wall; closed = a wooden door in the gap.
       for (const d of game.doors || []) {
         const g = d.gap;
