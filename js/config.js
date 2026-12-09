@@ -5,6 +5,9 @@
     room: {
       size: 100,            // feet (1 world unit = 1 ft); the room is size x size
       wallThickness: 2,
+      doorWidth: 10,        // gap in the wall between rooms
+      doorTouch: 1,         // a player unit this close to a closed door opens it
+      gatherRadius: 6,      // units this close to the exit door count as gathered
     },
 
     // Base unit templates. Edited/saved/imported copies live in the save data;
@@ -401,7 +404,13 @@
             { name: 'Melee Chest', contents: 'melee', x: 8, y: 6, chance: 1, rarityWeights: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] },
             { name: 'Ranged Chest', contents: 'ranged', x: 92, y: 6, chance: 1, rarityWeights: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] },
           ],
-        }],
+        },
+        // Side rooms: half size, one per side of the first room, each with its own enemy party.
+        { name: 'West Room', side: 'west', size: 50, encounter: { allowance: 5, pool: ['rat', 'imp'] } },
+        { name: 'East Room', side: 'east', size: 50, encounter: { allowance: 5, pool: ['rat', 'imp'] } },
+        { name: 'North Room', side: 'north', size: 50, encounter: { allowance: 5, pool: ['rat', 'imp'] } },
+        { name: 'South Room', side: 'south', size: 50, encounter: { allowance: 5, pool: ['rat', 'imp'] } },
+        ],
       },
     },
 

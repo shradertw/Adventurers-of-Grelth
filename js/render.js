@@ -125,17 +125,29 @@
       // World units, centered on the camera
       ctx.setTransform(this.dpr * k, 0, 0, this.dpr * k, this.dpr * (this.cssW / 2 - c.x * k), this.dpr * (this.cssH / 2 - c.y * k));
 
-      // Floor + walls
-      const S = cfg.room.size, w = cfg.room.wallThickness;
-      ctx.fillStyle = '#3a3226';
-      ctx.fillRect(0, 0, S, S);
-      ctx.fillStyle = '#26211a';
-      ctx.fillRect(w, w, S - 2 * w, S - 2 * w);
-      ctx.strokeStyle = 'rgba(255,255,255,0.04)';
-      ctx.lineWidth = 0.2;
-      for (let i = w; i < S - w; i += 8) {
-        ctx.beginPath(); ctx.moveTo(i, w); ctx.lineTo(i, S - w); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(w, i); ctx.lineTo(S - w, i); ctx.stroke();
+      // Floor + walls, per room
+      const w = cfg.room.wallThickness;
+      const rects = game.rects && game.rects.length ? game.rects.filter(Boolean) : [{ x: 0, y: 0, w: cfg.room.size, h: cfg.room.size }];
+      for (const r of rects) { ctx.fillStyle = '#3a3226'; ctx.fillRect(r.x, r.y, r.w, r.h); }
+      for (const r of rects) {
+        ctx.fillStyle = '#26211a';
+        ctx.fillRect(r.x + w, r.y + w, r.w - 2 * w, r.h - 2 * w);
+        ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+        ctx.lineWidth = 0.2;
+        for (let i = w; i < r.w - w; i += 8) { ctx.beginPath(); ctx.moveTo(r.x + i, r.y + w); ctx.lineTo(r.x + i, r.y + r.h - w); ctx.stroke(); }
+        for (let i = w; i < r.h - w; i += 8) { ctx.beginPath(); ctx.moveTo(r.x + w, r.y + i); ctx.lineTo(r.x + r.w - w, r.y + i); ctx.stroke(); }
+      }
+      // Doors: open = floor through the wall; closed = a wooden door in the gap.
+      for (const d of game.doors || []) {
+        const g = d.gap;
+        ctx.fillStyle = '#26211a';
+        ctx.fillRect(g.x, g.y, g.w, g.h);
+        if (!d.open) {
+          ctx.fillStyle = '#7a5230';
+          ctx.fillRect(g.x, g.y, g.w, g.h);
+          ctx.strokeStyle = '#4a311c'; ctx.lineWidth = 0.4;
+          ctx.strokeRect(g.x + 0.2, g.y + 0.2, g.w - 0.4, g.h - 0.4);
+        }
       }
 
       // Spawn points: one per unit

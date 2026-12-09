@@ -32,8 +32,11 @@
       this.impacts = [];   // AoE impact rings
       this.attackFx = [];  // slash / strike / thrust / shove / kick visuals
       this.projectiles = [];
-      this.roomDefs = [];  // location rooms (only the first is played until room travel exists)
-      this.rooms = [];     // { name, cleared }
+      this.roomDefs = [];  // location rooms: the first is the hub, others sit on its sides
+      this.rooms = [];     // { name, cleared, hasParty, entryDoor }
+      this.rects = [];     // room rectangles in world feet, by room index
+      this.doors = [];     // { id, a, b, open, at: { [room]: {x, y} }, gap: {x, y, w, h} }
+      this.exit = null;    // { door, from, to, through } while the party heads to a door
       this.chests = [];    // { id, room, name, contents, x, y, w, h, open, openedBy }
       this.floor = [];     // dropped items: { id, itemId, ranged, sx, sy, x, y, tx, ty, t, dur, z, spin, landed, grabBy, gx, gy, gt }
       this.itemLib = null; // item library for chest contents (defaults to config.itemTemplates)
@@ -76,10 +79,15 @@
       this.state.result = '';
       this.state.endedAt = 0;
       this.state.looting = false;
+      this.state.lootingSent = false;
+      this.state.remaining = 0;
       this.floor = [];
 
-      if (rooms) this.roomDefs = rooms.slice(0, 1);
-      this.rooms = this.roomDefs.map((r) => ({ name: r.name || 'Room', cleared: false }));
+      if (rooms) this.roomDefs = rooms.slice();
+      this.rooms = (this.roomDefs.length ? this.roomDefs : [{ name: 'Room' }])
+        .map((r) => ({ name: r.name || 'Room', cleared: false, hasParty: false, entryDoor: '' }));
+      this.buildLayout();
+      this.exit = null;
       // Quality deck: one of each tier, shuffled, when the room spreads quality.
       this.qualityDeck = [];
       if (this.roomDefs[0] && this.roomDefs[0].qualitySpread) {
@@ -90,7 +98,15 @@
       if (newBattle || !this.chestsRolled) this.rollChests();
       else for (const c of this.chests) { c.open = false; c.openedBy = ''; c.openerId = 0; }
 
-      for (const s of spawns) this.spawn(s.def, s.x, s.y, s.memberUid);
+      // Side-room spawns are placed in a grid around their room's center.
+      const byRoom = {};
+      for (const s of spawns) if (s.room) (byRoom[s.room] = byRoom[s.room] || []).push(s);
+      for (const [ri, list] of Object.entries(byRoom)) this.placeIn(+ri, list);
+      for (const s of spawns) {
+        const u = this.spawn(s.def, s.x, s.y, s.memberUid, s.room || 0);
+        if (u.team === 'enemy' && this.rooms[u.room]) this.rooms[u.room].hasParty = true;
+      }
+      this.state.remaining = this.remaining();
 
       const friendlyUnits = this.units.some((u) => u.team === 'friendly');
       const enemyUnits = this.units.some((u) => u.team === 'enemy');
@@ -103,12 +119,14 @@
       if (newBattle) this.emit('battleStart', { battle: this.state.battle });
     }
 
-    spawn(def, x, y, memberUid = '') {
+    spawn(def, x, y, memberUid = '', room = 0) {
       const m = this.config.meters;
       const fists = Combat().attacksFor(def, Combat().FISTS, this.config);
       const u = Object.assign({}, def, {
         id: this.nextUnitId++,
         memberUid,
+        room: this.rects[room] ? room : 0,
+        transit: null,      // { x, y, to, leg } while walking through a door
         hp: def.maxHp,
         x, y,
         spawnX: x,
@@ -159,6 +177,61 @@
       this.units.push(u);
       this.emit('spawn', { unit: u });
       return u;
+    }
+
+    // Room rectangles and doors. Room 0 is the hub; a room with side west/east/north/south
+    // sits against that side of the hub, centered, with a door in the shared wall.
+    buildLayout() {
+      const R = this.config.room, S = R.size, w = R.wallThickness, dw = R.doorWidth;
+      this.rects = [{ x: 0, y: 0, w: S, h: S }];
+      this.doors = [];
+      this.roomDefs.forEach((d, ri) => {
+        if (!ri) return;
+        const n = +d.size || S / 2, mid = S / 2, side = d.side;
+        let rect = null, door = null;
+        const pad = w + 8;    // door points sit this far inside each room (reachable by radius <= 6)
+        if (side === 'west') { rect = { x: -n, y: mid - n / 2, w: n, h: n }; door = { hub: { x: pad, y: mid }, room: { x: -pad, y: mid }, gap: { x: -w, y: mid - dw / 2, w: 2 * w, h: dw } }; }
+        else if (side === 'east') { rect = { x: S, y: mid - n / 2, w: n, h: n }; door = { hub: { x: S - pad, y: mid }, room: { x: S + pad, y: mid }, gap: { x: S - w, y: mid - dw / 2, w: 2 * w, h: dw } }; }
+        else if (side === 'north') { rect = { x: mid - n / 2, y: -n, w: n, h: n }; door = { hub: { x: mid, y: pad }, room: { x: mid, y: -pad }, gap: { x: mid - dw / 2, y: -w, w: dw, h: 2 * w } }; }
+        else if (side === 'south') { rect = { x: mid - n / 2, y: S, w: n, h: n }; door = { hub: { x: mid, y: S - pad }, room: { x: mid, y: S + pad }, gap: { x: mid - dw / 2, y: S - w, w: dw, h: 2 * w } }; }
+        this.rects[ri] = rect;
+        if (door) this.doors.push({ id: 'd' + ri, a: 0, b: ri, open: false, at: { 0: door.hub, [ri]: door.room }, gap: door.gap });
+      });
+      const xs = this.rects.filter(Boolean);
+      this.bounds = {
+        x0: Math.min(...xs.map((r) => r.x)), y0: Math.min(...xs.map((r) => r.y)),
+        x1: Math.max(...xs.map((r) => r.x + r.w)), y1: Math.max(...xs.map((r) => r.y + r.h)),
+      };
+    }
+
+    rectOf(room) {
+      const S = this.config.room.size;
+      return this.rects[room] || this.rects[0] || { x: 0, y: 0, w: S, h: S };
+    }
+
+    // Grid of spawn points around a room's center.
+    placeIn(room, list) {
+      const r = this.rectOf(room), cols = Math.ceil(Math.sqrt(list.length)), gapX = 7, gapY = 7;
+      const rows = Math.ceil(list.length / cols);
+      list.forEach((s, i) => {
+        const cx = i % cols, cy = Math.floor(i / cols);
+        s.x = r.x + r.w / 2 + (cx - (cols - 1) / 2) * gapX;
+        s.y = r.y + r.h / 2 + (cy - (rows - 1) / 2) * gapY;
+      });
+    }
+
+    // Hidden count: enemy parties still standing plus closed chests. 0 = victory.
+    remaining() {
+      let n = this.chests.filter((c) => !c.open).length;
+      this.rooms.forEach((r, ri) => { if (r.hasParty && this.units.some((u) => u.alive && u.team === 'enemy' && u.room === ri)) n += 1; });
+      return n;
+    }
+
+    // Rooms with a living player unit in them.
+    partyRooms() {
+      const set = new Set();
+      for (const u of this.units) if (u.alive && u.team === 'friendly') set.add(u.room);
+      return set;
     }
 
     // Each chest spawns with its own chance.
@@ -285,7 +358,10 @@
       if (u.down > 0) { u.action = 'down'; return; }
       if (u.stunned > 0) { u.action = 'stunned'; return; }
 
-      const foes = this.living(u.team === 'friendly' ? 'enemy' : 'friendly');
+      if (u.transit) { this.passDoor(u, dt); return; }
+      // Enemy units wait until a player unit enters their room.
+      if (u.team === 'enemy' && !this.partyRooms().has(u.room)) { u.targetId = 0; u.action = 'idle'; return; }
+      const foes = this.living(u.team === 'friendly' ? 'enemy' : 'friendly').filter((f) => f.room === u.room && !f.transit);
       if (!foes.length) {
         u.targetId = 0;
         if (u.team === 'friendly' && this.state.looting) this.loot(u, dt);
@@ -464,7 +540,8 @@
     // Friendly units with nothing to do and an empty floor pick chests: closest unit-chest
     // pairs claim unclaimed chests first; the rest head for their nearest claimed chest.
     pickChests() {
-      const closed = this.chests.filter((c) => !c.open);
+      const rooms = this.partyRooms();
+      const closed = this.chests.filter((c) => !c.open && rooms.has(c.room));
       if (!closed.length) return;
       const free = this.living('friendly').filter((u) => this.standing(u) && !u.chestId && !u.grabId && !(u.pickupTime > 0));
       const open = closed.filter((c) => !c.openerId);
@@ -515,7 +592,59 @@
       }
       this.pickChests();
       if (u.chestId) return this.loot(u, dt);
+      this.toExit(u, dt);
+    }
+
+    // Room done (enemy party down, chests open, floor clear): every player unit heads for the
+    // same door. A random closed door; with none left, the door the party came in through.
+    // The first unit to touch it opens it; once all living units are gathered, they walk through.
+    toExit(u, dt) {
+      const R = this.config.room;
+      if (!this.remaining() || this.chests.some((c) => !c.open && c.room === u.room) || this.floor.length) { u.action = 'idle'; return; }
+      if (this.living('enemy').some((e) => e.room === u.room)) { u.action = 'idle'; return; }
+      if (!this.exit) {
+        const from = u.room;
+        const closed = this.doors.filter((d) => !d.open && (d.a === from || d.b === from));
+        let door = closed.length ? closed[Math.floor(this.rng() * closed.length)] : null;
+        if (!door && this.rooms[from] && this.rooms[from].entryDoor) door = this.doors.find((d) => d.id === this.rooms[from].entryDoor) || null;
+        if (!door) { u.action = 'idle'; return; }
+        this.exit = { door: door.id, from, to: door.a === from ? door.b : door.a, through: false };
+        this.emit('exitDoor', { door, from, to: this.exit.to });
+      }
+      const ex = this.exit, door = this.doors.find((d) => d.id === ex.door);
+      if (u.room !== ex.from) { u.action = 'idle'; return; }
+      const p = door.at[ex.from], d = Math.hypot(p.x - u.x, p.y - u.y);
+      if (!door.open && d <= R.doorTouch + 0.3) {
+        door.open = true;
+        this.emit('doorOpen', { unit: u, door });
+      }
+      if (d > 0.3) { u.action = 'moving'; this.walk(u, p.x, p.y, d, dt); } else u.action = 'waiting';
+      const party = this.living('friendly');
+      if (door.open && party.every((f) => f.room === ex.from && !f.transit && Math.hypot(p.x - f.x, p.y - f.y) <= R.gatherRadius)) {
+        ex.through = true;
+        for (const f of party) f.transit = { to: ex.to, leg: 0 };
+      }
+    }
+
+    // Walking through a door: to the near side of the gap, then straight across.
+    passDoor(u, dt) {
+      const ex = this.exit, door = ex && this.doors.find((d) => d.id === ex.door);
+      if (!door) { u.transit = null; return; }
+      const p = u.transit.leg === 0 ? door.at[ex.from] : door.at[ex.to];
+      const d = Math.hypot(p.x - u.x, p.y - u.y);
+      u.action = 'moving';
+      if (d > 0.3) { this.walk(u, p.x, p.y, d, dt); return; }
+      if (u.transit.leg === 0) { u.transit.leg = 1; return; }
+      u.room = ex.to;
+      u.transit = null;
       u.action = 'idle';
+      const party = this.living('friendly');
+      if (party.every((f) => f.room === ex.to && !f.transit)) {
+        const r = this.rooms[ex.to];
+        if (r && !r.entryDoor) r.entryDoor = door.id;
+        this.exit = null;
+        this.emit('enterRoom', { room: ex.to, name: r ? r.name : '' });
+      }
     }
 
     // A chest just opened: helpers walking to someone else's closed chest switch to
@@ -556,10 +685,11 @@
       c.open = true;
       c.openedBy = u.name;
       const items = Game.chestItems(c, this.itemLib || this.config.itemTemplates);
-      const L = this.config.loot, S = this.config.room.size, lib = this.itemLib || this.config.itemTemplates;
+      const L = this.config.loot, lib = this.itemLib || this.config.itemTemplates;
+      const rr = this.rectOf(c.room), wt = this.config.room.wallThickness + 1.5;
       // Spray toward the room's center.
-      const base = Math.atan2(S / 2 - c.y, S / 2 - c.x);
-      const lo = this.config.room.wallThickness + 1.5, hi = S - lo;
+      const base = Math.atan2(rr.y + rr.h / 2 - c.y, rr.x + rr.w / 2 - c.x);
+      const lo = rr.x + wt, hi = rr.x + rr.w - wt, loY = rr.y + wt, hiY = rr.y + rr.h - wt;
       const first = this.floor.length;
       items.forEach((itemId, i) => {
         let tx = c.x, ty = c.y;
@@ -568,7 +698,7 @@
           const r = L.dropMin + this.rng() * (L.dropMax - L.dropMin);
           const x = c.x + Math.cos(a) * r, y = c.y + Math.sin(a) * r;
           tx = Math.min(hi, Math.max(lo, x));
-          ty = Math.min(hi, Math.max(lo, y));
+          ty = Math.min(hiY, Math.max(loY, y));
           if (tx === x && ty === y && !this.chests.some((o) => Game.boxDist({ x: tx, y: ty }, o) < 1)) break;
         }
         this.floor.push({
@@ -737,7 +867,7 @@
           x: u.x + Math.cos(a) * u.radius, y: u.y + Math.sin(a) * u.radius,
           vx: Math.cos(a) * atk.speed, vy: Math.sin(a) * atk.speed, angle: a,
           travelled: 0, flight: 0, maxDist, ignore: [], contacted: false, pellet: atk.pellets > 1,
-          kind: atk.projectile, color: u.color,
+          kind: atk.projectile, color: u.color, room: u.room,
         });
       }
     }
@@ -783,7 +913,8 @@
         }
         if (done) continue;
         p.x = x0; p.y = y0;
-        if (p.travelled > p.maxDist || p.x < -5 || p.y < -5 || p.x > cfg.room.size + 5 || p.y > cfg.room.size + 5) {
+        const pr = this.rectOf(p.room);
+        if (p.travelled > p.maxDist || p.x < pr.x || p.y < pr.y || p.x > pr.x + pr.w || p.y > pr.y + pr.h) {
           // Never reached its target (it moved away or the shot drifted): a miss.
           if (!p.contacted) {
             const tg = this.unitById(p.targetId);
@@ -977,18 +1108,21 @@
       const s = this.state;
       if (s.phase === 'ended' || s.phase === 'idle') return;
       const friendlyUnits = this.living('friendly').length;
-      const enemyUnits = this.living('enemy').length;
-      if (friendlyUnits && enemyUnits) return;
+      s.remaining = this.remaining();
       if (friendlyUnits) {
-        // All units fight in the current room (the first), so no enemy units = room cleared.
-        if (this.rooms[0]) this.rooms[0].cleared = true;
-        const closed = this.chests.filter((c) => !c.open).length;
-        if (closed || this.floor.length || this.rooms.some((r) => !r.cleared)) {
-          if (!s.looting) { s.looting = true; this.emit('looting', { chests: closed }); }
-          return;
-        }
+        // Rooms whose enemy party is down count as cleared.
+        this.rooms.forEach((r, ri) => {
+          if (r.cleared || this.living('enemy').some((e) => e.room === ri)) return;
+          r.cleared = true;
+          if (r.hasParty) this.emit('roomCleared', { room: ri, name: r.name });
+        });
+        const here = this.partyRooms();
+        s.looting = !this.living('enemy').some((e) => here.has(e.room));
+        if (s.looting && !s.lootingSent) { s.lootingSent = true; this.emit('looting', { chests: this.chests.filter((c) => !c.open).length }); }
+        if (s.remaining > 0 || this.floor.length) return;
       }
       s.phase = 'ended';
+      s.looting = false;
       s.result = friendlyUnits ? 'victory' : 'defeat';
       for (const u of this.living()) if (['looting', 'opening', 'grabbing', 'picking up'].includes(u.action)) u.action = 'idle';
       s.endedAt = s.time;
@@ -999,9 +1133,10 @@
 
     // Push overlapping living units apart.
     clampToRoom(u) {
-      const r = this.config.room, lo = r.wallThickness + u.radius, hi = r.size - lo;
-      u.x = Math.min(hi, Math.max(lo, u.x));
-      u.y = Math.min(hi, Math.max(lo, u.y));
+      if (u.transit) return;
+      const rr = this.rectOf(u.room), m = this.config.room.wallThickness + u.radius;
+      u.x = Math.min(rr.x + rr.w - m, Math.max(rr.x + m, u.x));
+      u.y = Math.min(rr.y + rr.h - m, Math.max(rr.y + m, u.y));
     }
 
     // ---- fx (visual only) -----------------------------------------------
