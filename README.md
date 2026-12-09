@@ -6,6 +6,19 @@ An autobattler idle game inpired by Clickpocalypse 2.
 
 **Sides:** templates have no side. A unit is friendly or enemy by the party it's in; Edit Party lists every template for both parties, and the enemy roll uses the location's encounter pool.
 
+## Map Generator (`/map-generator/`)
+
+Standalone tools, linked from Settings → Tools. Data lives in the browser (`grelth.mapgen.v1`).
+
+- **Room Creator** (`/map-generator/room/`): rectangular rooms (ft) with furniture spawn points and door slots.
+  - Tools: Select (drag spawns; drag doors along or across walls), Add spawn, Add door. Snap = 0.5 ft. Delete removes the selection.
+  - Spawn: position, facing (N/E/S/W), allowed labels, and specific allowed items (Allow in the furniture list). A red spawn has nothing allowed.
+  - Labels: one shared list (sidebar). Add from the list or from a furniture piece; × removes a label everywhere (asks first if in use). The filter and inspectors read this list.
+  - Furniture library: search + label filter. Items can carry several labels. Each has a size (ft) and an image slot: placeholder until an uploaded image (scaled to 128 px, stored in the save and the export).
+  - Preview fills each spawn with a random allowed piece; Reroll picks again.
+  - Export JSON (`grelth-rooms.json`, format `grelth-rooms` v1) / Import JSON (merges by id). Hand the export over to add rooms and furniture to the game files.
+  - Spawn points and furniture have no collision.
+
 ## Design docs
 
 - `docs/design.md`: target design for stats, gear level and combat (not yet implemented), with the planned PR order and open decisions.
