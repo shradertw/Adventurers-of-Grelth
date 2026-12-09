@@ -26,20 +26,25 @@ Live on GitHub Pages from `main`.
 - **Template**: a unit definition (stats, look, power cost). Editing a template changes every unit made from it.
 - **Member**: one unit in a party: a template + only the fields changed on that unit + its spawn point.
 - **Party**: a list of members. The hero party ignores power. Enemy parties fill an encounter's power allowance.
-- **Location → Encounters**: one location, one encounter for now. An encounter = one enemy party, randomly filled from its pool up to its allowance. Victory = every room cleared and every chest open.
+- **Location → Encounters**: one location, one encounter for now. An encounter = one enemy party, randomly filled from its pool up to its allowance. Victory = every enemy party defeated and every chest open.
 - **Items**: weapons and armor in a shared library (Items tab). Units equip 1 weapon + 5 armor slots (head, torso, hands, legs, feet).
 - **Enemies** (temporary costs): Rat 1, Imp 5, Grunt 10, Ogre 20. Default encounter allowance 10.
 - **Spawn points**: one per unit. Auto layout = centered rows, highest cost in the back line. Drag in Edit Mode to place by hand.
 
 ## Rooms and chests
-- A location holds a list of rooms (`location.rooms`), each with chests. Only the first room is played until room travel exists.
+- A location holds a list of rooms (`location.rooms`). Room 1 is the hub (100 × 100 ft). Rooms with `side` (west, east, north, south) sit against that side of the hub, half size (50 × 50), with a door in the shared wall.
+- Each side room has its own enemy party, rolled from its `encounter` (allowance 5, rats and imps only: 5 rats or 1 imp).
+- Enemy units wait until a player unit enters their room. Units only fight units in their own room; shots stop at the shooter's room walls.
+- When the party's room is done (enemy party down, chests open, floor clear), every player unit heads to the same door: a random closed one, or with none left, the door the party came in through. The first unit to touch a closed door opens it. Once all living units are gathered at the door (`gatherRadius` 6 ft), they walk through together.
+- A hidden count tracks enemy parties still standing plus closed chests (`game.state.remaining`). At 0 with the floor clear: victory.
+- The camera follows the player party.
 - Each chest spawns at the start of a battle with its own `chance` (0–1). The test room uses 1 for both: Melee Chest (top left), Ranged Chest (top right).
 - Units and projectiles pass through chests.
 - Once every enemy is dead, heroes head for chests: closest hero–chest pairs claim unclaimed chests first; any other hero heads for its nearest claimed chest. A hero walking to a closed chest ignores loot on the way and opens the chest on touch, claimer or not. A claim drops if its hero can't act.
 - When a chest opens, a helper walking to someone else's closed chest switches to the new loot only if some of it lands closer than that chest. A hero that claimed a chest always keeps walking to it.
 - Opened chests throw their items out one at a time in an arc; they land 4–10 units away, toward the room's center.
 - A hero with no chest to walk to clears the floor by nearest landed item, then picks the next chest. Within `grabRange` (3) of an item, a hero stops and grabs it; the item arcs in over `grabTime` (0.2 s) and the hero stays put another `pickupTime` (0.2 s). First grab wins; a grabber that can't act drops the item.
-- Victory comes when every chest is open and the floor is empty. With no chests, victory comes on the last kill.
+- Victory comes when every enemy party is down, every chest is open and the floor is empty.
 - `contents: 'melee'` = every melee weapon (Teeth and Claws excluded); `'ranged'` = every ranged weapon, read from the Items library when opened.
 - Picked-up items go to that hero's **Loot** (card section, saved on the member). The Party tab **Stash** shows the total across members. **Reset Loot** on the Debug tab empties every member's loot.
 - Chest size, touch distance, and drop arc: `CONFIG.loot`.

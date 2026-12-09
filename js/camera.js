@@ -1,6 +1,5 @@
-// Camera: centers on the room when it fits on screen at the current zoom,
-// otherwise glides to the center of the standing friendly units (all of them if none
-// are standing). Zoom with the mouse wheel or a two-finger pinch.
+// Camera: glides to the center of the living player units (all of them if none
+// are alive). Zoom with the mouse wheel or a two-finger pinch.
 (function (G) {
   class Camera {
     constructor(app) {
@@ -24,13 +23,11 @@
 
     get cfg() { return this.app.game.config.camera; }
 
-    // Where the camera wants to be.
+    // Where the camera wants to be: the center of the living player units
+    // (all of them if none are alive).
     target() {
-      const { game, renderer } = this.app;
+      const { game } = this.app;
       const room = game.config.room.size;
-      const scale = renderer.scaleFor(this.zoom);
-      const fits = room * scale <= renderer.cssW + 0.5 && room * scale <= renderer.cssH + 0.5;
-      if (fits) { this.mode = 'room'; return { x: room / 2, y: room / 2 }; }
       this.mode = 'party';
       const friendlyUnits = game.units.filter((u) => u.team === 'friendly');
       const standing = friendlyUnits.filter((u) => u.alive);

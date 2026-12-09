@@ -20,7 +20,8 @@
   // 3: saves store diffs from base. 4: power costs x5-ish (Rat 1, Imp 5, Grunt 10, Ogre 20).
   // 5: 'hero' team -> 'friendly', heroParty -> playerParty, familiarity 'enemy' -> 'unit'.
   // 6: human templates (Bandit, Warrior, Guard, Thief, Blaster, Sentry) added to encounter pools.
-  const DATA_VERSION = 6;
+  // 7: side rooms (west, east, north, south) added to the location.
+  const DATA_VERSION = 7;
 
   // Saved data merged over defaults. Saves (v3+) store only fields changed from
   // the base templates/items, so base updates reach existing saves. Older saves
@@ -59,6 +60,10 @@
       for (const enc of location.encounters) enc.allowance = Math.round(enc.allowance * 10 / 3);
     }
     if (!Array.isArray(location.rooms)) location.rooms = Party.clone(cfg.defaults.location.rooms);
+    // v7: add the default side rooms to saves that only had the first room.
+    if ((d.version || 0) < 7) {
+      for (let i = location.rooms.length; i < cfg.defaults.location.rooms.length; i++) location.rooms.push(Party.clone(cfg.defaults.location.rooms[i]));
+    }
     // Fill settings added after a room or chest was saved from the default at the same index.
     if ((d.version || 0) < 6 && d.location) {
       const added = ['bandit', 'warrior', 'guard', 'thief', 'blaster', 'sentry'];
@@ -119,6 +124,7 @@
     game,
     data: loadData(saved),
     enemyParty: { name: 'Enemies', members: [] }, // re-rolled each encounter
+    roomParties: [],                              // enemy members per side room (index = room)
     settings: Object.assign({}, DEFAULT_SETTINGS, saved.settings || {}),
     edit: { on: false, mode: 'edit', addTeam: 'enemy', addTemplate: 'grunt', selected: '' },
     runtime: {
@@ -149,6 +155,7 @@
     // New encounter: re-roll the enemy party, then start a battle.
     resetBattle() {
       app.enemyParty.members = Party.generate(app.encounter, app.templates);
+      app.roomParties = app.data.location.rooms.map((r, ri) => (ri && r.encounter ? Party.generate(r.encounter, app.templates) : []));
       app.respawn(true);
     },
 
@@ -162,6 +169,7 @@
       game.reset([
         ...Party.spawnList(app.data.playerParty.members, T, 'friendly', app.items, cfg),
         ...Party.spawnList(app.enemyParty.members, T, 'enemy', app.items, cfg),
+        ...app.roomParties.flatMap((members, ri) => (ri ? Party.spawnList(members, T, 'enemy', app.items, cfg).map((s) => ({ ...s, room: ri })) : [])),
       ], newBattle, app.data.location.rooms);
       if (!newBattle) app.recorder.current = null; // Edit Mode re-placements aren't recorded
       app.runtime.restartTimer = 0;
@@ -263,6 +271,9 @@
       case 'bleed': log(`${d.unit.name} is bleeding`, 'status'); break;
       case 'concussed': log(`${d.unit.name} is concussed`, 'status'); break;
       case 'looting': log('Enemies cleared', 'start'); break;
+      case 'roomCleared': if (d.room) log(`${d.name} cleared`, 'start'); break;
+      case 'doorOpen': log(`${d.unit.name} opens the door`, 'loot'); break;
+      case 'enterRoom': log(`Enter ${d.name}`, 'start'); break;
       case 'chestOpen': log(`${d.unit.name} opens ${d.chest.name}` + (d.items.length ? '' : ' · empty'), 'loot'); break;
       case 'pickup': {
         const m = app.data.playerParty.members.find((x) => x.uid === d.unit.memberUid);
