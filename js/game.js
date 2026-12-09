@@ -312,6 +312,7 @@
 
       for (const u of this.units) if (u.alive) this.updateMeters(u, dt);
       for (const u of this.units) if (u.alive) this.think(u, dt);
+      this.spread(dt);
       this.updateProjectiles(dt);
       this.updateFloor(dt);
       // Observed velocity (for leading shots).
@@ -613,16 +614,92 @@
       }
       const ex = this.exit, door = this.doors.find((d) => d.id === ex.door);
       if (u.room !== ex.from) { u.action = 'idle'; return; }
-      const p = door.at[ex.from], d = Math.hypot(p.x - u.x, p.y - u.y);
-      if (!door.open && d <= R.doorTouch + 0.3) {
+      if (!ex.slots) Object.assign(ex, this.doorSlots(door, ex.from, this.living('friendly')));
+      const dp = door.at[ex.from];
+      const p = ex.slots[u.id] || dp, d = Math.hypot(p.x - u.x, p.y - u.y);
+      if (!door.open && Math.hypot(dp.x - u.x, dp.y - u.y) <= u.radius + R.doorTouch) {
         door.open = true;
         this.emit('doorOpen', { unit: u, door });
       }
       if (d > 0.3) { u.action = 'moving'; this.walk(u, p.x, p.y, d, dt); } else u.action = 'waiting';
       const party = this.living('friendly');
-      if (door.open && party.every((f) => f.room === ex.from && !f.transit && Math.hypot(p.x - f.x, p.y - f.y) <= R.gatherRadius)) {
+      if (door.open && party.every((f) => f.room === ex.from && !f.transit && ex.slots[f.id] && Math.hypot(ex.slots[f.id].x - f.x, ex.slots[f.id].y - f.y) <= R.gatherRadius)) {
         ex.through = true;
-        for (const f of party) f.transit = { to: ex.to, leg: 0 };
+        const arrive = this.doorSlots(door, ex.to, party, ex.grid).slots;
+        const n = this.doorAxes(door, ex.from), half = R.doorWidth / 2;
+        // Single file, front row first: each unit starts once the one ahead has a body's
+        // length of head start. Each keeps a slight sideways lane, then fans out.
+        const order = party.slice().sort((a, b) => (ex.grid[a.id].row - ex.grid[b.id].row) || (Math.abs(ex.grid[a.id].col) - Math.abs(ex.grid[b.id].col)));
+        let wait = 0;
+        for (const f of order) {
+          const s0 = ex.slots[f.id], side = (s0.x - dp.x) * n.tx + (s0.y - dp.y) * n.ty;
+          const lim = Math.max(0, half - f.radius);
+          const lane = Math.max(-lim, Math.min(lim, side * 0.3));
+          f.transit = { to: ex.to, leg: 0, lane, arrive: arrive[f.id], wait };
+          wait += (2 * f.radius + 1) / Math.max(1, f.moveSpeed * f.slowMult);
+        }
+      }
+    }
+
+    // Door axes: n points from the door into room `room`; t runs along the wall.
+    doorAxes(door, room) {
+      const other = door.a === room ? door.b : door.a;
+      const p = door.at[room], q = door.at[other];
+      const L = Math.hypot(p.x - q.x, p.y - q.y) || 1;
+      const nx = (p.x - q.x) / L, ny = (p.y - q.y) / L;
+      return { nx, ny, tx: -ny, ty: nx };
+    }
+
+    // Spots by a door inside `room`: rows of 3 facing the door, nearest units in front.
+    // With `grid` (unit id -> { row, col }), each unit keeps that row and column.
+    doorSlots(door, room, units, grid) {
+      const R = this.config.room, sp = R.gatherSpacing, rr = this.rectOf(room), p = door.at[room];
+      const ax = this.doorAxes(door, room);
+      const order = grid ? units : units.slice().sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+      const slots = {}, out = {};
+      order.forEach((u, k) => {
+        const g = (grid && grid[u.id]) || { row: Math.floor(k / 3), col: (k % 3) - 1 };
+        const x = p.x + ax.nx * g.row * sp + ax.tx * g.col * sp, y = p.y + ax.ny * g.row * sp + ax.ty * g.col * sp;
+        const m = R.wallThickness + u.radius;
+        slots[u.id] = { x: Math.min(rr.x + rr.w - m, Math.max(rr.x + m, x)), y: Math.min(rr.y + rr.h - m, Math.max(rr.y + m, y)) };
+        out[u.id] = g;
+      });
+      return { slots, grid: out };
+    }
+
+    // Allies drift apart when their bodies overlap. No collision: a unit busy looting or
+    // stunned holds its spot and the other moves; a unit with a target only slides around
+    // it, so overlap that lets it hit stays.
+    spread(dt) {
+      const A = this.config.ai, busy = ['stunned', 'down', 'opening', 'picking up', 'grabbing', 'waiting'];
+      // A unit with a target only slides around it (keeps its distance, so it stays in range).
+      const move = (u, mx, my) => {
+        const t = u.targetId && this.units.find((x) => x.id === u.targetId && x.alive);
+        if (t) {
+          const rx = t.x - u.x, ry = t.y - u.y, rl = Math.hypot(rx, ry) || 1, ux = rx / rl, uy = ry / rl;
+          const along = mx * ux + my * uy;
+          mx -= along * ux; my -= along * uy;
+        }
+        u.x += mx; u.y += my;
+        this.clampToRoom(u);
+      };
+      const list = this.units.filter((u) => u.alive && !u.transit);
+      for (let i = 0; i < list.length; i++) {
+        for (let j = i + 1; j < list.length; j++) {
+          const a = list[i], b = list[j];
+          if (a.team !== b.team || a.room !== b.room) continue;
+          let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+          const want = (a.radius + b.radius) * A.spreadGap;
+          if (d >= want) continue;
+          if (d < 0.01) { const ang = ((a.id * 7 + b.id * 13) % 360) * Math.PI / 180; dx = Math.cos(ang); dy = Math.sin(ang); d = 1; }
+          const ux = dx / d, uy = dy / d;
+          const aHold = busy.includes(a.action), bHold = busy.includes(b.action);
+          if (aHold && bHold) continue;
+          const stepLen = Math.min(A.spreadSpeed * dt, want - Math.hypot(b.x - a.x, b.y - a.y));
+          const sa = aHold ? 0 : bHold ? 1 : 0.5, sb = 1 - sa;
+          if (sa) move(a, -ux * stepLen * sa, -uy * stepLen * sa);
+          if (sb) move(b, ux * stepLen * sb, uy * stepLen * sb);
+        }
       }
     }
 
@@ -630,11 +707,16 @@
     passDoor(u, dt) {
       const ex = this.exit, door = ex && this.doors.find((d) => d.id === ex.door);
       if (!door) { u.transit = null; return; }
-      const p = u.transit.leg === 0 ? door.at[ex.from] : door.at[ex.to];
+      const tr = u.transit, ax = this.doorAxes(door, ex.from), lane = tr.lane || 0;
+      if (tr.wait > 0) { tr.wait -= dt; u.action = 'waiting'; return; }
+      // Legs: 0 = lane start (near side), 1 = lane end (far side), 2 = spot in the new room.
+      const base = tr.leg === 0 ? door.at[ex.from] : door.at[ex.to];
+      const p = tr.leg === 2 && tr.arrive ? tr.arrive : { x: base.x + ax.tx * lane, y: base.y + ax.ty * lane };
       const d = Math.hypot(p.x - u.x, p.y - u.y);
       u.action = 'moving';
       if (d > 0.3) { this.walk(u, p.x, p.y, d, dt); return; }
-      if (u.transit.leg === 0) { u.transit.leg = 1; return; }
+      if (tr.leg === 0) { tr.leg = 1; return; }
+      if (tr.leg === 1) { u.room = ex.to; if (tr.arrive) { tr.leg = 2; return; } }
       u.room = ex.to;
       u.transit = null;
       u.action = 'idle';

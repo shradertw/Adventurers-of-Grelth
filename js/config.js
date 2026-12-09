@@ -7,7 +7,8 @@
       wallThickness: 2,
       doorWidth: 10,        // gap in the wall between rooms
       doorTouch: 1,         // a player unit this close to a closed door opens it
-      gatherRadius: 6,      // units this close to the exit door count as gathered
+      gatherRadius: 1.5,    // units this close to their spot by the exit door count as gathered
+      gatherSpacing: 9,     // ft between gather spots (rows of 3 facing the door)
     },
 
     // Base unit templates. Edited/saved/imported copies live in the save data;
@@ -379,6 +380,8 @@
       kiteMargin: 6,          // ft; back off to ranged minimum + this, not just to the line
       shieldTell: 0.3,        // raise a shield when a foe targeting this unit is this close to attacking
       modeHold: 1,            // seconds a ranged-vs-melee choice is kept
+      spreadSpeed: 4,         // ft/s allies drift apart when their bodies overlap
+      spreadGap: 0.9,         // ...until centers are this fraction of their radii sum apart
       kiteStuckTime: 1,       // backing off to ranged distance but blocked this long...
       kiteBlockTime: 3,       // ...fight in melee this long before trying again
       stuckTime: 1.0,         // seconds without getting closer before trying another foe
