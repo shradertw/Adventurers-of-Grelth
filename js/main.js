@@ -22,7 +22,8 @@
   // 5: 'hero' team -> 'friendly', heroParty -> playerParty, familiarity 'enemy' -> 'unit'.
   // 6: human templates (Bandit, Warrior, Guard, Thief, Blaster, Sentry) added to encounter pools.
   // 7: side rooms (west, east, north, south) added to the location.
-  const DATA_VERSION = 7;
+  // 8: side rooms reordered clockwise from the left (west, north, east, south).
+  const DATA_VERSION = 8;
 
   // Saved data merged over defaults. Saves (v3+) store only fields changed from
   // the base templates/items, so base updates reach existing saves. Older saves
@@ -64,6 +65,13 @@
     // v7: add the default side rooms to saves that only had the first room.
     if ((d.version || 0) < 7) {
       for (let i = location.rooms.length; i < cfg.defaults.location.rooms.length; i++) location.rooms.push(Party.clone(cfg.defaults.location.rooms[i]));
+    }
+    // v8: room order = Room 0, then sides clockwise from the left.
+    if ((d.version || 0) < 8) {
+      const ORDER = { west: 1, north: 2, east: 3, south: 4 };
+      const [hub, ...rest] = location.rooms;
+      rest.sort((a, b) => (ORDER[a.side] || 9) - (ORDER[b.side] || 9));
+      location.rooms = hub ? [hub, ...rest] : rest;
     }
     // Fill settings added after a room or chest was saved from the default at the same index.
     if ((d.version || 0) < 6 && d.location) {

@@ -248,8 +248,7 @@
         const members = ri ? app.roomParties[ri] || [] : app.enemyParty.members;
         const allow = ri ? (def.encounter ? def.encounter.allowance : 0) : app.encounter.allowance;
         const mine = units.filter((u) => (u.room || 0) === ri), alive = mine.filter((u) => u.alive).length;
-        const base = def.name || 'Room';
-        const name = showNum && !/^Room \d+$/.test(base) ? `Room ${ri + 1} · ${base}` : base;
+        const name = showNum ? `Room ${ri}` : (def.name || 'Room');
         const info = `Power ${G.Party.cost(members, app.templates)}/${allow} · ${alive}/${mine.length}`;
         const pn = det.querySelector('[data-v="pname"]'), pi = det.querySelector('[data-v="pinfo"]');
         if (pn.textContent !== name) pn.textContent = name;

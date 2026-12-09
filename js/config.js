@@ -405,10 +405,11 @@
             { name: 'Ranged Chest', contents: 'ranged', x: 92, y: 6, chance: 1, rarityWeights: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] },
           ],
         },
-        // Side rooms: half size, one per side of the first room, each with its own enemy party.
+        // Side rooms: half size, one per side of Room 0, each with its own enemy party.
+        // Numbered clockwise from the left: Room 1 west, 2 north, 3 east, 4 south.
         { name: 'West Room', side: 'west', size: 50, encounter: { allowance: 5, pool: ['rat', 'imp'] } },
-        { name: 'East Room', side: 'east', size: 50, encounter: { allowance: 5, pool: ['rat', 'imp'] } },
         { name: 'North Room', side: 'north', size: 50, encounter: { allowance: 5, pool: ['rat', 'imp'] } },
+        { name: 'East Room', side: 'east', size: 50, encounter: { allowance: 5, pool: ['rat', 'imp'] } },
         { name: 'South Room', side: 'south', size: 50, encounter: { allowance: 5, pool: ['rat', 'imp'] } },
         ],
       },
