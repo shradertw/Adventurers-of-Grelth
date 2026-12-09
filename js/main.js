@@ -8,6 +8,7 @@
     autoRestart: false,
     autoRestartDelay: 3,
     showRanges: true,
+    showRoomNumbers: true,
     menuOpen: false,
     lastTab: 'player-party',
   };

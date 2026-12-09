@@ -38,6 +38,7 @@ Live on GitHub Pages from `main`.
 - When the party's room is done (enemy party down, chests open, floor clear), every player unit heads to the same door: a random closed one, or with none left, the door the party came in through. The first unit to touch a closed door opens it. Once all living units are gathered at the door (`gatherRadius` 6 ft), they walk through together.
 - A hidden count tracks enemy parties still standing plus closed chests (`game.state.remaining`). At 0 with the floor clear: victory.
 - The camera follows the player party.
+- Enemies tab: one collapsible group per room's party (room order), showing power/allowance and living/total. Settings → View room numbers shows "Room N" on each group and a number on each room's floor.
 - Each chest spawns at the start of a battle with its own `chance` (0–1). The test room uses 1 for both: Melee Chest (top left), Ranged Chest (top right).
 - Units and projectiles pass through chests.
 - Once every enemy is dead, heroes head for chests: closest hero–chest pairs claim unclaimed chests first; any other hero heads for its nearest claimed chest. A hero walking to a closed chest ignores loot on the way and opens the chest on touch, claimer or not. A claim drops if its hero can't act.
