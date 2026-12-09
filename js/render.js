@@ -142,7 +142,7 @@
         ctx.fillStyle = 'rgba(255,255,255,0.35)';
         ctx.font = 'bold 5px system-ui, sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-        (game.rects || []).forEach((r, i) => { if (r) ctx.fillText(String(i + 1), r.x + r.w / 2, r.y + w + 1.5); });
+        (game.rects || []).forEach((r, i) => { if (r) ctx.fillText(String(i), r.x + r.w / 2, r.y + w + 1.5); });
       }
       // Doors: open = floor through the wall; closed = a wooden door in the gap.
       for (const d of game.doors || []) {

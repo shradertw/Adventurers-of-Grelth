@@ -6,6 +6,19 @@ An autobattler idle game inpired by Clickpocalypse 2.
 
 **Sides:** templates have no side. A unit is friendly or enemy by the party it's in; Edit Party lists every template for both parties, and the enemy roll uses the location's encounter pool.
 
+## Map Generator (`/map-generator/`)
+
+Standalone tools, linked from Settings → Tools. Data lives in the browser (`grelth.mapgen.v1`).
+
+- **Room Creator** (`/map-generator/room/`): rectangular rooms (ft) with furniture spawn points and door slots.
+  - Tools: Select (drag spawns; drag doors along or across walls), Add spawn, Add door. Snap = 0.5 ft. Delete removes the selection.
+  - Spawn: position, facing (N/E/S/W), allowed labels, and specific allowed items (Allow in the furniture list). A red spawn has nothing allowed.
+  - Labels: one shared list (sidebar). Add from the list or from a furniture piece; × removes a label everywhere (asks first if in use). The filter and inspectors read this list.
+  - Furniture library: search + label filter. Items can carry several labels. Each has a size (ft) and an image slot: placeholder until an uploaded image (scaled to 128 px, stored in the save and the export).
+  - Preview fills each spawn with a random allowed piece; Reroll picks again.
+  - Export JSON (`grelth-rooms.json`, format `grelth-rooms` v1) / Import JSON (merges by id). Hand the export over to add rooms and furniture to the game files.
+  - Spawn points and furniture have no collision.
+
 ## Design docs
 
 - `docs/design.md`: target design for stats, gear level and combat (not yet implemented), with the planned PR order and open decisions.
@@ -32,13 +45,13 @@ Live on GitHub Pages from `main`.
 - **Spawn points**: one per unit. Auto layout = centered rows, highest cost in the back line. Drag in Edit Mode to place by hand.
 
 ## Rooms and chests
-- A location holds a list of rooms (`location.rooms`). Room 1 is the hub (100 × 100 ft). Rooms with `side` (west, east, north, south) sit against that side of the hub, half size (50 × 50), with a door in the shared wall.
+- A location holds a list of rooms (`location.rooms`). Room 0 is the hub (100 × 100 ft). Rooms 1–4 are numbered clockwise from the left (west, north, east, south); each sits against that side of the hub, half size (50 × 50), with a door in the shared wall.
 - Each side room has its own enemy party, rolled from its `encounter` (allowance 5, rats and imps only: 5 rats or 1 imp).
 - Enemy units wait until a player unit enters their room. Units only fight units in their own room; shots stop at the shooter's room walls.
 - When the party's room is done (enemy party down, chests open, floor clear), every player unit heads to the same door: a random closed one, or with none left, the door the party came in through. The first unit to touch a closed door opens it. Once all living units are gathered at the door (`gatherRadius` 6 ft), they walk through together.
 - A hidden count tracks enemy parties still standing plus closed chests (`game.state.remaining`). At 0 with the floor clear: victory.
 - The camera follows the player party.
-- Enemies tab: one collapsible group per room's party (room order), showing power/allowance and living/total. Settings → View room numbers shows "Room N" on each group and a number on each room's floor.
+- Enemies tab: one collapsible group per room's party (room order), showing power/allowance and living/total. Settings → View room numbers: group headers read "Room N" (0 = hub) and each room shows its number on the floor; off: room names.
 - Each chest spawns at the start of a battle with its own `chance` (0–1). The test room uses 1 for both: Melee Chest (top left), Ranged Chest (top right).
 - Units and projectiles pass through chests.
 - Once every enemy is dead, heroes head for chests: closest hero–chest pairs claim unclaimed chests first; any other hero heads for its nearest claimed chest. A hero walking to a closed chest ignores loot on the way and opens the chest on touch, claimer or not. A claim drops if its hero can't act.

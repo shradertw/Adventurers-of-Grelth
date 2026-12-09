@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Room Creator · Adventurers of Grelth</title>
+  <link rel="stylesheet" href="room.css?v=0.50.0">
+</head>
+<body>
+  <header class="top">
+    <a class="back" href="../">Map Generator</a>
+    <select id="room-select" aria-label="Room"></select>
+    <button class="btn" data-act="new-room">New</button>
+    <button class="btn" data-act="dup-room">Duplicate</button>
+    <button class="btn danger" data-act="del-room">Delete</button>
+    <span class="sep"></span>
+    <div class="seg" id="tools">
+      <button class="seg-btn on" data-tool="select">Select</button>
+      <button class="seg-btn" data-tool="spawn">Add spawn</button>
+      <button class="seg-btn" data-tool="door">Add door</button>
+    </div>
+    <label class="check"><input type="checkbox" id="preview"> Preview</label>
+    <button class="btn" data-act="reroll" title="Reroll preview">Reroll</button>
+    <label class="check"><input type="checkbox" id="snap" checked> Snap</label>
+    <span class="sep"></span>
+    <button class="btn" data-act="export">Export JSON</button>
+    <label class="btn file">Import JSON<input type="file" id="import" accept="application/json,.json" hidden></label>
+  </header>
+  <div class="layout">
+    <aside class="side">
+      <section>
+        <h3>Room</h3>
+        <label class="row">Name <input type="text" id="room-name"></label>
+        <div class="row2">
+          <label class="row">Width (ft) <input type="number" id="room-w" min="4" max="200" step="1"></label>
+          <label class="row">Height (ft) <input type="number" id="room-h" min="4" max="200" step="1"></label>
+        </div>
+      </section>
+      <section>
+        <h3>Inspector</h3>
+        <div id="inspector"><p class="muted">Select a spawn, door or furniture</p></div>
+      </section>
+      <section>
+        <h3>Labels</h3>
+        <div class="tags" id="labels"></div>
+        <input type="text" id="label-new" placeholder="New label">
+      </section>
+      <section class="lib">
+        <div class="lib-head">
+          <h3>Furniture</h3>
+          <button class="btn small" data-act="new-furniture">New</button>
+        </div>
+        <div class="row2">
+          <input type="search" id="lib-search" placeholder="Search">
+          <select id="lib-filter" aria-label="Filter"></select>
+        </div>
+        <ul id="lib-list"></ul>
+      </section>
+    </aside>
+    <div class="stage" id="stage">
+      <canvas id="canvas"></canvas>
+      <p class="hint" id="hint"></p>
+    </div>
+  </div>
+  <script src="room.js?v=0.50.0"></script>
+</body>
+</html>
