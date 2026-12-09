@@ -667,22 +667,13 @@
       return { slots, grid: out };
     }
 
-    // Allies drift apart when their bodies overlap. No collision: a unit busy looting or
-    // stunned holds its spot and the other moves; a unit with a target only slides around
-    // it, so overlap that lets it hit stays.
+    // Allies drift apart when their bodies overlap, out of combat only. No collision.
+    // A unit in combat (has a living target) ignores the rule: it isn't pushed, and an ally
+    // out of combat steps away from it. A unit looting, opening, waiting or stunned holds its spot.
     spread(dt) {
       const A = this.config.ai, busy = ['stunned', 'down', 'opening', 'picking up', 'grabbing', 'waiting'];
-      // A unit with a target only slides around it (keeps its distance, so it stays in range).
-      const move = (u, mx, my) => {
-        const t = u.targetId && this.units.find((x) => x.id === u.targetId && x.alive);
-        if (t) {
-          const rx = t.x - u.x, ry = t.y - u.y, rl = Math.hypot(rx, ry) || 1, ux = rx / rl, uy = ry / rl;
-          const along = mx * ux + my * uy;
-          mx -= along * ux; my -= along * uy;
-        }
-        u.x += mx; u.y += my;
-        this.clampToRoom(u);
-      };
+      const inCombat = (u) => !!(u.targetId && this.units.some((x) => x.id === u.targetId && x.alive));
+      const move = (u, mx, my) => { u.x += mx; u.y += my; this.clampToRoom(u); };
       const list = this.units.filter((u) => u.alive && !u.transit);
       for (let i = 0; i < list.length; i++) {
         for (let j = i + 1; j < list.length; j++) {
@@ -693,7 +684,9 @@
           if (d >= want) continue;
           if (d < 0.01) { const ang = ((a.id * 7 + b.id * 13) % 360) * Math.PI / 180; dx = Math.cos(ang); dy = Math.sin(ang); d = 1; }
           const ux = dx / d, uy = dy / d;
-          const aHold = busy.includes(a.action), bHold = busy.includes(b.action);
+          const aFight = inCombat(a), bFight = inCombat(b);
+          if (aFight && bFight) continue;
+          const aHold = aFight || busy.includes(a.action), bHold = bFight || busy.includes(b.action);
           if (aHold && bHold) continue;
           const stepLen = Math.min(A.spreadSpeed * dt, want - Math.hypot(b.x - a.x, b.y - a.y));
           const sa = aHold ? 0 : bHold ? 1 : 0.5, sb = 1 - sa;
