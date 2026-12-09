@@ -13,7 +13,8 @@ Standalone tools, linked from Settings → Tools. Data lives in the browser (`gr
 - **Room Creator** (`/map-generator/room/`): rectangular rooms (ft) with furniture spawn points and door slots.
   - Tools: Select (drag spawns; drag doors along or across walls), Add spawn, Add door. Snap = 0.5 ft. Delete removes the selection.
   - Spawn: position, facing (N/E/S/W), allowed labels, and specific allowed items (Allow in the furniture list). A red spawn has nothing allowed.
-  - Furniture library: search + label filter (bed, chair, table, storage; new labels can be added). Items can carry several labels. Each has a size (ft) and an image slot: placeholder until an uploaded image (scaled to 128 px, stored in the save and the export).
+  - Labels: one shared list (sidebar). Add from the list or from a furniture piece; × removes a label everywhere (asks first if in use). The filter and inspectors read this list.
+  - Furniture library: search + label filter. Items can carry several labels. Each has a size (ft) and an image slot: placeholder until an uploaded image (scaled to 128 px, stored in the save and the export).
   - Preview fills each spawn with a random allowed piece; Reroll picks again.
   - Export JSON (`grelth-rooms.json`, format `grelth-rooms` v1) / Import JSON (merges by id). Hand the export over to add rooms and furniture to the game files.
   - Spawn points and furniture have no collision.

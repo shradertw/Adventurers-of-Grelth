@@ -339,10 +339,9 @@
       } });
       const newLabel = h('input', { type: 'text', placeholder: 'New label', onkeydown: (e) => {
         if (e.key !== 'Enter') return;
-        const l = e.target.value.trim().toLowerCase(); if (!l) return;
-        if (!S.data.labels.includes(l)) S.data.labels.push(l);
+        const l = addLabel(e.target.value); if (!l) return;
         if (!f.labels.includes(l)) f.labels.push(l);
-        commit(); renderFilter();
+        save(); renderAll();
       } });
       el.append(
         h('div', { class: 'muted' }, 'Furniture'),
@@ -362,6 +361,39 @@
       );
     }
   }
+
+  // ---- labels -------------------------------------------------------------------
+  // One shared list: the filter, spawn and furniture inspectors all read it.
+  function addLabel(text) {
+    const l = String(text || '').trim().toLowerCase();
+    if (!l) return '';
+    if (!S.data.labels.includes(l)) S.data.labels.push(l);
+    return l;
+  }
+  function removeLabel(l) {
+    const used = S.data.furniture.filter((f) => f.labels.includes(l)).length
+      + S.data.rooms.reduce((n, r) => n + r.spawns.filter((sp) => sp.labels.includes(l)).length, 0);
+    if (used && !confirm(`Remove "${l}" from ${used} furniture/spawns?`)) return;
+    S.data.labels = S.data.labels.filter((x) => x !== l);
+    for (const f of S.data.furniture) f.labels = f.labels.filter((x) => x !== l);
+    for (const r of S.data.rooms) for (const sp of r.spawns) sp.labels = sp.labels.filter((x) => x !== l);
+    if ($('#lib-filter').value === l) $('#lib-filter').value = '';
+    save(); reroll(); renderAll();
+  }
+  const useCount = (l) => S.data.furniture.filter((f) => f.labels.includes(l)).length;
+  function renderLabels() {
+    const el = $('#labels'); el.innerHTML = '';
+    if (!S.data.labels.length) el.append(h('span', { class: 'muted' }, 'None'));
+    for (const l of S.data.labels) {
+      el.append(h('span', { class: 'tag', title: `${useCount(l)} furniture` }, l,
+        h('span', { class: 'n' }, useCount(l)),
+        h('span', { class: 'x', role: 'button', 'aria-label': 'Remove ' + l, onclick: () => removeLabel(l) }, '×')));
+    }
+  }
+  $('#label-new').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    if (addLabel(e.target.value)) { e.target.value = ''; save(); renderAll(); }
+  });
 
   // ---- library ----------------------------------------------------------------
   function renderFilter() {
@@ -471,7 +503,7 @@
         const merge = (cur, inc) => { const m = new Map(cur.map((x) => [x.id, x])); for (const x of inc) m.set(x.id, x); return [...m.values()]; };
         S.data.furniture = merge(S.data.furniture, d.furniture);
         S.data.rooms = merge(S.data.rooms, d.rooms);
-        S.data.labels = [...new Set([...S.data.labels, ...(d.labels || [])])];
+        S.data.labels = [...new Set([...S.data.labels, ...(d.labels || []), ...d.furniture.flatMap((f) => f.labels || [])])];
         S.roomId = (d.rooms[0] || room() || {}).id; S.sel = null;
         save(); reroll(); fit(); renderFilter(); renderAll();
         hint(`Imported ${d.rooms.length} rooms, ${d.furniture.length} furniture`);
@@ -481,7 +513,7 @@
     fr.readAsText(fl);
   });
 
-  function renderAll() { renderRooms(); renderInspector(); renderLibrary(); draw(); }
+  function renderAll() { renderRooms(); renderLabels(); renderFilter(); renderInspector(); renderLibrary(); draw(); }
 
   window.addEventListener('resize', () => { fit(); draw(); });
   window.RoomCreator = S; // for debugging and tests

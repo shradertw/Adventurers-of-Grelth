@@ -55,7 +55,7 @@ a { color: var(--accent); }
 .hint { position: absolute; left: 10px; bottom: 6px; margin: 0; color: var(--muted); font-size: 12px; pointer-events: none; }
 
 /* Inspector */
-#inspector .tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
+#inspector .tags, #labels { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
 .tag { border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; font-size: 12px; cursor: pointer; background: var(--panel-2); color: var(--muted); user-select: none; }
 .tag.on { border-color: var(--accent); color: var(--text); background: #3a2e1c; }
 .tag .x { margin-left: 4px; opacity: 0.6; }
@@ -82,3 +82,8 @@ a { color: var(--accent); }
   .stage { height: 60vh; flex: none; order: -1; }
   .side { width: auto; flex: none; border-right: 0; border-top: 1px solid var(--line); }
 }
+#labels { margin-bottom: 6px; }
+#labels .tag { cursor: default; color: var(--text); }
+#labels .tag .x { cursor: pointer; margin-left: 6px; }
+#labels .tag .x:hover { color: var(--bad); opacity: 1; }
+#labels .tag .n { color: var(--muted); margin-left: 4px; }
