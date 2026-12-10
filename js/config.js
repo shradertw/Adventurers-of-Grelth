@@ -8,7 +8,8 @@
       doorWidth: 10,        // gap in the wall between rooms
       doorTouch: 1,         // a player unit this close to a closed door opens it
       gatherRadius: 1.5,    // units this close to their spot by the exit door count as gathered
-      gatherSpacing: 9,     // ft between gather spots (rows of 3 facing the door)
+      gatherSpacing: 9,     // ft between rows of gather spots facing the door
+      gatherRowWidth: 27,   // ft; a row of n units (max 3) spaces them rowWidth / n apart, centered
     },
 
     // Base unit templates. Edited/saved/imported copies live in the save data;
