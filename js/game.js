@@ -361,7 +361,8 @@
 
       if (u.transit) { this.passDoor(u, dt); return; }
       // Enemy units wait until a player unit enters their room.
-      if (u.team === 'enemy' && !this.partyRooms().has(u.room)) { u.targetId = 0; u.action = 'idle'; return; }
+      if (u.team === 'enemy' && (!this.partyRooms().has(u.room) || this.regrouping(u.room))) { u.targetId = 0; u.action = 'idle'; return; }
+      if (u.team === 'friendly' && this.regrouping(u.room)) { u.targetId = 0; this.toExit(u, dt); return; }
       const foes = this.living(u.team === 'friendly' ? 'enemy' : 'friendly').filter((f) => f.room === u.room && !f.transit);
       if (!foes.length) {
         u.targetId = 0;
@@ -601,6 +602,23 @@
     // The first unit to touch it opens it; once all living units are gathered, they walk through.
     toExit(u, dt) {
       const R = this.config.room;
+      // Through the door while others are still crossing.
+      if (this.exit && this.exit.through && u.room === this.exit.to) {
+        const ex = this.exit, door = this.doors.find((d) => d.id === ex.door);
+        if ((this.roomDefs[ex.to] || {}).regroup) {
+          // Regroup rooms (e.g. a boss room): line up just inside the door and wait for everyone.
+          if (!ex.arrive) ex.arrive = this.doorSlots(door, ex.to, this.living('friendly')).slots;
+          const p = ex.arrive[u.id] || door.at[ex.to], d = Math.hypot(p.x - u.x, p.y - u.y);
+          if (d > 0.3) { u.action = 'moving'; this.walk(u, p.x, p.y, d, dt); } else u.action = 'waiting';
+          this.finishExit();
+          return;
+        }
+        // Otherwise keep walking into the room.
+        const ax = this.doorAxes(door, ex.to), far = 1000;
+        u.action = 'moving';
+        this.walk(u, u.x + ax.nx * far, u.y + ax.ny * far, far, dt);
+        return;
+      }
       if (!this.remaining() || this.chests.some((c) => !c.open && c.room === u.room) || this.floor.length) { u.action = 'idle'; return; }
       if (this.living('enemy').some((e) => e.room === u.room)) { u.action = 'idle'; return; }
       if (!this.exit) {
@@ -613,13 +631,6 @@
         this.emit('exitDoor', { door, from, to: this.exit.to });
       }
       const ex = this.exit, door = this.doors.find((d) => d.id === ex.door);
-      if (u.room === ex.to) {
-        // Already through while others are still crossing: keep walking into the room.
-        const ax = this.doorAxes(door, ex.to), far = 1000;
-        u.action = 'moving';
-        this.walk(u, u.x + ax.nx * far, u.y + ax.ny * far, far, dt);
-        return;
-      }
       if (u.room !== ex.from) { u.action = 'idle'; return; }
       if (!ex.slots) Object.assign(ex, this.doorSlots(door, ex.from, this.living('friendly')));
       const dp = door.at[ex.from];
@@ -712,13 +723,26 @@
       u.room = ex.to;
       u.transit = null;
       u.action = 'idle';
-      const party = this.living('friendly');
-      if (party.every((f) => f.room === ex.to && !f.transit)) {
-        const r = this.rooms[ex.to];
-        if (r && !r.entryDoor) r.entryDoor = door.id;
-        this.exit = null;
-        this.emit('enterRoom', { room: ex.to, name: r ? r.name : '' });
-      }
+      this.finishExit();
+    }
+
+    // The party is through once every living unit is in the new room
+    // (and, for a regroup room, lined up by the door).
+    finishExit() {
+      const ex = this.exit; if (!ex) return;
+      const party = this.living('friendly'), def = this.roomDefs[ex.to] || {};
+      const lined = !def.regroup || (ex.arrive && party.every((f) => ex.arrive[f.id] && Math.hypot(ex.arrive[f.id].x - f.x, ex.arrive[f.id].y - f.y) <= this.config.room.gatherRadius));
+      if (!party.every((f) => f.room === ex.to && !f.transit) || !lined) return;
+      const r = this.rooms[ex.to];
+      if (r && !r.entryDoor) r.entryDoor = ex.door;
+      this.exit = null;
+      this.emit('enterRoom', { room: ex.to, name: r ? r.name : '' });
+    }
+
+    // True while the party lines up inside a regroup room (enemies there wait too).
+    regrouping(room) {
+      const ex = this.exit;
+      return !!(ex && ex.through && ex.to === room && (this.roomDefs[room] || {}).regroup);
     }
 
     // A chest just opened: helpers walking to someone else's closed chest switch to
