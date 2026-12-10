@@ -625,18 +625,12 @@
       const party = this.living('friendly');
       if (door.open && party.every((f) => f.room === ex.from && !f.transit && ex.slots[f.id] && Math.hypot(ex.slots[f.id].x - f.x, ex.slots[f.id].y - f.y) <= R.gatherRadius)) {
         ex.through = true;
-        const arrive = this.doorSlots(door, ex.to, party, ex.grid).slots;
         const n = this.doorAxes(door, ex.from), half = R.doorWidth / 2;
-        // Single file, front row first: each unit starts once the one ahead has a body's
-        // length of head start. Each keeps a slight sideways lane, then fans out.
-        const order = party.slice().sort((a, b) => (ex.grid[a.id].row - ex.grid[b.id].row) || (Math.abs(ex.grid[a.id].col) - Math.abs(ex.grid[b.id].col)));
-        let wait = 0;
-        for (const f of order) {
+        // Everyone goes at once, each on a slight sideways lane through the gap.
+        for (const f of party) {
           const s0 = ex.slots[f.id], side = (s0.x - dp.x) * n.tx + (s0.y - dp.y) * n.ty;
           const lim = Math.max(0, half - f.radius);
-          const lane = Math.max(-lim, Math.min(lim, side * 0.3));
-          f.transit = { to: ex.to, leg: 0, lane, arrive: arrive[f.id], wait };
-          wait += (2 * f.radius + 1) / Math.max(1, f.moveSpeed * f.slowMult);
+          f.transit = { to: ex.to, leg: 0, lane: Math.max(-lim, Math.min(lim, side * 0.3)) };
         }
       }
     }
@@ -650,21 +644,21 @@
       return { nx, ny, tx: -ny, ty: nx };
     }
 
-    // Spots by a door inside `room`: rows of 3 facing the door, nearest units in front.
-    // With `grid` (unit id -> { row, col }), each unit keeps that row and column.
-    doorSlots(door, room, units, grid) {
-      const R = this.config.room, sp = R.gatherSpacing, rr = this.rectOf(room), p = door.at[room];
-      const ax = this.doorAxes(door, room);
-      const order = grid ? units : units.slice().sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
-      const slots = {}, out = {};
+    // Spots by a door inside `room`: rows of up to 3 facing the door, nearest units in front.
+    // A row of n units spaces them gatherRowWidth / n apart, centered on the door.
+    doorSlots(door, room, units) {
+      const R = this.config.room, rr = this.rectOf(room), p = door.at[room], ax = this.doorAxes(door, room);
+      const order = units.slice().sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+      const slots = {}, grid = {};
       order.forEach((u, k) => {
-        const g = (grid && grid[u.id]) || { row: Math.floor(k / 3), col: (k % 3) - 1 };
-        const x = p.x + ax.nx * g.row * sp + ax.tx * g.col * sp, y = p.y + ax.ny * g.row * sp + ax.ty * g.col * sp;
+        const row = Math.floor(k / 3), inRow = Math.min(3, order.length - row * 3), c = k % 3;
+        const side = (c - (inRow - 1) / 2) * (R.gatherRowWidth / inRow), fwd = row * R.gatherSpacing;
+        const x = p.x + ax.nx * fwd + ax.tx * side, y = p.y + ax.ny * fwd + ax.ty * side;
         const m = R.wallThickness + u.radius;
         slots[u.id] = { x: Math.min(rr.x + rr.w - m, Math.max(rr.x + m, x)), y: Math.min(rr.y + rr.h - m, Math.max(rr.y + m, y)) };
-        out[u.id] = g;
+        grid[u.id] = { row, col: c };
       });
-      return { slots, grid: out };
+      return { slots, grid };
     }
 
     // Allies drift apart when their bodies overlap, out of combat only. No collision.
@@ -701,15 +695,13 @@
       const ex = this.exit, door = ex && this.doors.find((d) => d.id === ex.door);
       if (!door) { u.transit = null; return; }
       const tr = u.transit, ax = this.doorAxes(door, ex.from), lane = tr.lane || 0;
-      if (tr.wait > 0) { tr.wait -= dt; u.action = 'waiting'; return; }
-      // Legs: 0 = lane start (near side), 1 = lane end (far side), 2 = spot in the new room.
+      // Legs: 0 = lane start (near side), 1 = lane end (far side).
       const base = tr.leg === 0 ? door.at[ex.from] : door.at[ex.to];
-      const p = tr.leg === 2 && tr.arrive ? tr.arrive : { x: base.x + ax.tx * lane, y: base.y + ax.ty * lane };
+      const p = { x: base.x + ax.tx * lane, y: base.y + ax.ty * lane };
       const d = Math.hypot(p.x - u.x, p.y - u.y);
       u.action = 'moving';
       if (d > 0.3) { this.walk(u, p.x, p.y, d, dt); return; }
       if (tr.leg === 0) { tr.leg = 1; return; }
-      if (tr.leg === 1) { u.room = ex.to; if (tr.arrive) { tr.leg = 2; return; } }
       u.room = ex.to;
       u.transit = null;
       u.action = 'idle';
