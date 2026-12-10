@@ -613,6 +613,13 @@
         this.emit('exitDoor', { door, from, to: this.exit.to });
       }
       const ex = this.exit, door = this.doors.find((d) => d.id === ex.door);
+      if (u.room === ex.to) {
+        // Already through while others are still crossing: keep walking into the room.
+        const ax = this.doorAxes(door, ex.to), far = 1000;
+        u.action = 'moving';
+        this.walk(u, u.x + ax.nx * far, u.y + ax.ny * far, far, dt);
+        return;
+      }
       if (u.room !== ex.from) { u.action = 'idle'; return; }
       if (!ex.slots) Object.assign(ex, this.doorSlots(door, ex.from, this.living('friendly')));
       const dp = door.at[ex.from];
