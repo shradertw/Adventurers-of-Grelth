@@ -499,5 +499,10 @@
     },
   };
 
+  // Scenarios (Settings → Scenario). Each carries its own location; the first is the default.
+  CONFIG.scenarios = [
+    { id: 'test-01-rooms', name: 'Test Scenario 01_rooms', location: CONFIG.defaults.location },
+  ];
+
   root.CONFIG = CONFIG;
 })(typeof window !== 'undefined' ? (window.G = window.G || {}) : module.exports);
