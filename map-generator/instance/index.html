@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Instance Editor · Adventurers of Grelth</title>
+  <link rel="stylesheet" href="instance.css?v=0.52.0">
+</head>
+<body>
+  <header class="top">
+    <a class="back" href="../">Map Generator</a>
+    <select id="inst-select" aria-label="Instance"></select>
+    <button class="btn" data-act="new-inst">New</button>
+    <button class="btn" data-act="dup-inst">Duplicate</button>
+    <button class="btn danger" data-act="del-inst">Delete</button>
+    <span class="sep"></span>
+    <div class="seg" id="tools">
+      <button class="seg-btn on" data-tool="select">Select</button>
+      <button class="seg-btn" data-tool="room">Room</button>
+      <button class="seg-btn" data-tool="door">Door</button>
+      <button class="seg-btn" data-tool="spawn">Spawn</button>
+      <button class="seg-btn" data-tool="chest">Chest</button>
+    </div>
+    <button class="btn" data-act="fit">Fit</button>
+    <label class="check"><input type="checkbox" id="preview"> Preview</label>
+    <button class="btn" data-act="reroll">Reroll</button>
+    <label class="check"><input type="checkbox" id="depth" checked> Depth</label>
+    <span class="sep"></span>
+    <button class="btn" data-act="export">Export JSON</button>
+    <label class="btn file">Import JSON<input type="file" id="import" accept="application/json,.json" hidden></label>
+  </header>
+  <div class="layout">
+    <aside class="side">
+      <section>
+        <h3>Instance</h3>
+        <label class="row">Name <input type="text" id="inst-name"></label>
+        <div class="muted">Themes</div>
+        <div class="tags" id="inst-themes"></div>
+        <ul class="checks" id="checks"></ul>
+      </section>
+      <section>
+        <h3>Inspector</h3>
+        <div id="inspector"></div>
+      </section>
+      <div class="side-tabs">
+        <button class="btn small on" data-tab="blueprints">Blueprints</button>
+        <button class="btn small" data-tab="furniture">Furniture</button>
+        <button class="btn small" data-tab="tags">Tags</button>
+      </div>
+      <section data-pane="blueprints">
+        <p class="muted">Drag onto the grid</p>
+        <ul id="bp-list" class="plain"></ul>
+      </section>
+      <section class="lib" data-pane="furniture" hidden>
+        <div class="lib-head"><h3>Furniture</h3><button class="btn small" data-act="new-furniture">New</button></div>
+        <div class="row2">
+          <input type="search" id="lib-search" placeholder="Search">
+          <select id="lib-filter" aria-label="Filter"></select>
+        </div>
+        <ul id="lib-list"></ul>
+      </section>
+      <section data-pane="tags" hidden>
+        <h3>Labels</h3>
+        <div class="tags" id="labels"></div>
+        <input type="text" id="label-new" placeholder="New label">
+        <h3>Themes</h3>
+        <div class="tags" id="themes"></div>
+        <input type="text" id="theme-new" placeholder="New theme">
+      </section>
+    </aside>
+    <div class="stage" id="stage">
+      <canvas id="canvas"></canvas>
+      <p class="hint" id="hint"></p>
+    </div>
+  </div>
+  <script src="../../js/config.js?v=0.52.0"></script>
+  <script src="instance.js?v=0.52.0"></script>
+</body>
+</html>
