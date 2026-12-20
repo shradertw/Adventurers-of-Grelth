@@ -14,16 +14,24 @@ An autobattler idle game inpired by Clickpocalypse 2.
 
 ## Map Generator (`/map-generator/`)
 
-Standalone tools, linked from Settings → Tools. Data lives in the browser (`grelth.mapgen.v1`).
+Standalone tools, linked from Settings → Tools. Data lives in the browser.
 
-- **Room Creator** (`/map-generator/room/`): rectangular rooms (ft) with furniture spawn points and door slots.
-  - Tools: Select (drag spawns; drag doors along or across walls), Add spawn, Add door. Snap = 0.5 ft. Delete removes the selection.
-  - Spawn: position, facing (N/E/S/W), allowed labels, and specific allowed items (Allow in the furniture list). A red spawn has nothing allowed.
-  - Labels: one shared list (sidebar). Add from the list or from a furniture piece; × removes a label everywhere (asks first if in use). The filter and inspectors read this list.
-  - Furniture library: search + label filter. Items can carry several labels. Each has a size (ft) and an image slot: placeholder until an uploaded image (scaled to 128 px, stored in the save and the export).
-  - Preview fills each spawn with a random allowed piece; Reroll picks again.
-  - Export JSON (`grelth-rooms.json`, format `grelth-rooms` v1) / Import JSON (merges by id). Hand the export over to add rooms and furniture to the game files.
-  - Spawn points and furniture have no collision.
+### Instance Editor (`/map-generator/instance/`)
+
+An instance (dungeon, temple, castle, …) is a set of rooms on a 1 ft grid. Saved in `grelth.instances.v1`; the old Room Creator URL redirects here and its rooms become blueprints.
+
+- **Tools:** Select (drag rooms, doors, spawns, chests; drag a selected room's corner to resize; drag empty space to pan; wheel or pinch to zoom), Room (drag to draw), Door, Spawn, Chest. Fit frames the instance. Delete removes the selection.
+- **Rooms:** outer bounds in ft, 2 ft walls inside (as in the game). Name, position, size, themes, enemy party (power + template pool), start room (★), Save as blueprint.
+- **Doors:** sit on a room wall. A door links two rooms when the other room's wall touches that wall across the whole gap. Unlinked doors show red. **Locked** doors need a key.
+- **Chests:** melee or ranged contents.
+- **Distance / Depth** (Depth toggle): rDistance = fewest doors from the start room; rDepth = fewest locked doors from the start (a room takes the lowest neighbor rDepth, +1 through a locked door, repeated until nothing changes).
+- **Checks:** unreachable rooms, overlapping rooms, doors that lead nowhere, locked doors with no chest on the near side (generation will add one).
+- **Blueprints:** drag from the list onto the grid. Default: Bedroom, Hallway. × deletes.
+- **Furniture:** search + label filter; each piece has labels, themes (none = any), size and an image slot (upload, scaled to 128 px).
+- **Tags:** shared Labels (what a spawn takes) and Themes (what fits a room); × removes everywhere.
+- **Themes:** the instance has themes; a room uses its own if set, otherwise the instance's. Preview fills each spawn with a piece whose label fits and whose themes match the room; a spawn's specific items override themes.
+- **Export / Import JSON** (`grelth-instances`, v1). Import merges by id and accepts old Room Creator files.
+- Default instance: **Test Scenario 01_rooms** (Room 0 + four side rooms).
 
 ## Design docs
 
