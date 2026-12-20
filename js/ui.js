@@ -105,6 +105,12 @@
         });
       });
       this.syncSettings();
+      const sel = $('#scenario-select');
+      if (sel) {
+        for (const sc of G.CONFIG.scenarios || []) sel.append(G.h('option', { value: sc.id }, sc.name));
+        sel.value = this.app.data.scenario;
+        sel.addEventListener('change', () => this.app.setScenario(sel.value));
+      }
     }
 
     syncSettings() {

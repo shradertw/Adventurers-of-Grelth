@@ -103,12 +103,25 @@
         delete m.loot[k];
       }
     }
-    return { templates, items, playerParty, location };
+    // Scenarios: `location` is the active one's; others keep their own saved location.
+    const scenarios = cfg.scenarios || [];
+    const scenario = scenarios.some((x) => x.id === d.scenario) ? d.scenario : (scenarios[0] || {}).id || '';
+    const scenarioLocations = d.scenarioLocations || {};
+    let active = location;
+    // A saved scenario that no longer exists: fall back to the first one's location.
+    if (d.scenario && d.scenario !== scenario) {
+      active = scenarioLocations[scenario] || Party.clone((scenarios[0] || {}).location || cfg.defaults.location);
+      delete scenarioLocations[scenario];
+    }
+    return { templates, items, playerParty, location: active, scenario, scenarioLocations };
   }
 
   // Base entries saved as diffs; custom entries in full.
   function serializeData(data) {
-    const cfg = G.CONFIG, out = { version: DATA_VERSION, templates: {}, items: {}, playerParty: data.playerParty, location: data.location };
+    const cfg = G.CONFIG, out = {
+      version: DATA_VERSION, templates: {}, items: {}, playerParty: data.playerParty, location: data.location,
+      scenario: data.scenario, scenarioLocations: data.scenarioLocations,
+    };
     for (const [id, t] of Object.entries(data.templates)) {
       const base = cfg.unitTemplates[id];
       const v = base ? Party.diff(base, t) : t;
@@ -162,6 +175,19 @@
     },
 
     // New encounter: re-roll the enemy party, then start a battle.
+    // Switch scenario: keep the current location's edits, load the other's (saved or default).
+    setScenario(id) {
+      const list = G.CONFIG.scenarios || [], next = list.find((x) => x.id === id);
+      if (!next || id === app.data.scenario) return;
+      app.data.scenarioLocations[app.data.scenario] = app.data.location;
+      app.data.location = app.data.scenarioLocations[id] || Party.clone(next.location);
+      delete app.data.scenarioLocations[id];
+      app.data.scenario = id;
+      app.runtime.encounterIndex = 0;
+      app.save();
+      app.resetBattle();
+    },
+
     resetBattle() {
       app.enemyParty.members = Party.generate(app.encounter, app.templates);
       app.roomParties = app.data.location.rooms.map((r, ri) => (ri && r.encounter ? Party.generate(r.encounter, app.templates) : []));

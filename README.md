@@ -6,6 +6,12 @@ An autobattler idle game inpired by Clickpocalypse 2.
 
 **Sides:** templates have no side. A unit is friendly or enemy by the party it's in; Edit Party lists every template for both parties, and the enemy roll uses the location's encounter pool.
 
+## Scenarios (Settings → Scenario)
+
+- `CONFIG.scenarios` lists the playable scenarios; each carries its own location (rooms, encounters, chests). The first is the default.
+- **Test Scenario 01_rooms**: the hub (Room 0) with four half-size side rooms.
+- Switching keeps each scenario's edited location in the save (`scenarioLocations`) and starts a new battle.
+
 ## Map Generator (`/map-generator/`)
 
 Standalone tools, linked from Settings → Tools. Data lives in the browser (`grelth.mapgen.v1`).
