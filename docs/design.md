@@ -116,7 +116,6 @@ Open:
   Same question for Stamina and Mana.
 
 ## 5. Weapons
-## 5. Weapons
 
 - **Damage** = weapon dice + the modifiers of the attributes it scales with.
   Scaling shows as percentages ("Str 100%, Dex 50%"). Any attribute can scale a weapon.

@@ -36,6 +36,7 @@ An instance (dungeon, temple, castle, …) is a set of rooms on a 1 ft grid. Sav
 ## Design docs
 
 - `docs/design.md`: target design for stats, gear level and combat (not yet implemented), with the planned PR order and open decisions.
+- `docs/todo.md`: backlog of planned work.
 - `docs/codex.md`: player-facing reference templates (attributes, stats, effects, abilities, items, bestiary, zones).
 
 ## Scenarios (Debug → Scenarios)
